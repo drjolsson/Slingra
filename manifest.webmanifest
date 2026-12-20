@@ -1,6 +1,6 @@
 {
-  "name": "Jespers MC-ruttare",
-  "short_name": "MC-ruttare",
+  "name": "Slingra – Jespers MC-ruttare",
+  "short_name": "Slingra",
   "description": "Planera kurviga MC-rutter och exportera GPX till Garmin.",
   "start_url": "./",
   "scope": "./",

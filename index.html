@@ -2,7 +2,7 @@
 <html lang="sv">
 <head>
 <meta charset="utf-8">
-<title>Jespers MC-ruttare</title>
+<title>Slingra – Jespers MC-ruttare</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
@@ -29,7 +29,13 @@ button{cursor:pointer}
 #me2 img{width:100%;height:100%;object-fit:cover;display:block}
 #brand{display:flex;align-items:center;gap:10px;padding:0 16px 6px}
 #brand b{font:700 20px/1 "Barlow Condensed",sans-serif;letter-spacing:.2px}
-#brand b span{color:var(--acc)}
+#brand b{color:var(--acc)}
+#brand small{color:var(--mute);font-size:14px;font-weight:500}
+.help{margin:4px 0 0;padding:0;list-style:none}
+.help li{display:flex;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.4}
+.help li b{font:700 18px/1.2 "Barlow Condensed",sans-serif;color:var(--acc);width:20px;flex:none;text-align:center}
+.help li span strong{display:block;font-weight:600}
+.about h2 small{display:block;font:500 15px Barlow,sans-serif;color:var(--mute);margin-top:4px}
 .about{display:flex;gap:14px;align-items:center;margin-bottom:8px}
 .about img{width:84px;height:84px;border-radius:50%;border:3px solid var(--acc);object-fit:cover}
 #q{width:100%;height:48px;border-radius:12px;border:0;background:var(--panel);padding:0 44px 0 14px;font-size:16px;box-shadow:0 2px 10px #0006;outline:none}
@@ -141,7 +147,7 @@ button{cursor:pointer}
 
   <section id="sheet">
     <button id="grab" aria-label="Visa eller dölj panelen"><i></i></button>
-    <div id="brand"><b>Jespers <span>MC-ruttare</span></b></div>
+    <div id="brand"><b>Slingra</b><small>Jespers MC-ruttare</small></div>
     <div id="sum">
       <span class="big" id="dist">0<small>km</small></span>
       <span class="big" id="time">0:00<small>h</small></span>
@@ -241,8 +247,16 @@ button{cursor:pointer}
 
 <!-- about -->
 <div class="dlg" id="dAbout"><div class="card">
-  <div class="about"><img src="jesper.jpg" alt="Jesper"><div><h2 style="margin:0">Jespers MC-ruttare</h2><p class="note">Kurviga rutter, rakt in i Garmin.</p></div></div>
-  <p class="note">Tryck på kartan för start och mål, lägg till vägpunkter däremellan och exportera som GPX. Rutterna räknas fram med BRouter och en egen MC-profil som väljer småvägar.</p>
+  <div class="about"><img src="jesper.jpg" alt="Jesper"><div><h2 style="margin:0">Slingra<small>Jespers MC-ruttare</small></h2><p class="note" style="margin-top:6px">Planera vägen som slingrar sig fram – inte den som går fortast.</p></div></div>
+  <ol class="help">
+    <li><b>1</b><span><strong>Sätt start och mål</strong>Tryck på kartan – första trycket blir start (S), andra mål (M). Du kan också söka på en adress, eller trycka på ◎ för din position.</span></li>
+    <li><b>2</b><span><strong>Välj hur kurvigt</strong>Snabbast, Kurvigt eller Extra kurvigt. Bocka i om du vill undvika motorväg och grus, eller köra en rundtur tillbaka till start.</span></li>
+    <li><b>3</b><span><strong>Forma rutten</strong>Varje nytt tryck blir en vägpunkt där den passar bäst. Dra punkterna för att flytta dem, tryck på en punkt för att ta bort den.</span></li>
+    <li><b>4</b><span><strong>Ordna i listan</strong>Listknappen ☰ till höger öppnar alla vägpunkter. Dra i ≡ för att byta ordning, tryck på + för att lägga till en punkt på exakt rätt ställe.</span></li>
+    <li><b>5</b><span><strong>Till Garmin</strong>Exportera GPX. "Spår + vägpunkter" följer din linje exakt. "Dela till app" skickar filen direkt till Garmin Drive eller Explore.</span></li>
+    <li><b>6</b><span><strong>Spara favoriter</strong>Spara rutt lägger den under Mina rutter på den här telefonen. Ångra-pilen tar tillbaka senaste ändringen.</span></li>
+  </ol>
+  <p class="note">Tips: lägg vägpunkter mitt på en väg, inte i korsningar – då blir både rutten och Garmin-navigeringen lugnare.</p>
   <p class="note">Kartdata © OpenStreetMap-bidragsgivare · Rutter: BRouter · Sök: Nominatim</p>
   <div class="btns"><button class="btn pri" id="aOk" style="grid-column:1/-1">Kör!</button></div>
 </div></div>
@@ -766,7 +780,7 @@ function buildGpx(name, fmt){
   const n = pts.length, now = new Date().toISOString();
   const wName = (p,i) => p.name || (i===0 ? 'Start' : i===n-1 ? 'Mål' : 'Punkt '+i);
   const pt = (c, tag, inner='') => `<${tag} lat="${c[0].toFixed(6)}" lon="${c[1].toFixed(6)}">${c[2]!=null && !isNaN(c[2]) ? `<ele>${(+c[2]).toFixed(1)}</ele>` : ''}${inner}</${tag}>`;
-  let g = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Jespers MC-ruttare" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">\n<metadata><name>${xesc(name)}</name><time>${now}</time></metadata>\n`;
+  let g = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Slingra" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">\n<metadata><name>${xesc(name)}</name><time>${now}</time></metadata>\n`;
   if (fmt !== 'rte') pts.forEach((p,i) => { g += pt([p.lat,p.lng], 'wpt', `<name>${xesc(wName(p,i))}</name>`) + '\n'; });
   if (fmt !== 'trk'){
     // route: user's points as via points + shaping points every ~3 km, in order along the track
@@ -991,7 +1005,8 @@ $('wl').addEventListener('pointercancel', endDrag);
 
 // ---------- about / install ----------
 $('me2').onclick = () => openDlg('dAbout');
-$('aOk').onclick = () => closeDlg('dAbout');
+$('aOk').onclick = () => { closeDlg('dAbout'); store.set('seenHelp', true); };
+if (!store.get('seenHelp', false)) openDlg('dAbout');
 if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.serviceWorker.register('sw.js').catch(()=>{}); }
 
 // ---------- boot ----------
