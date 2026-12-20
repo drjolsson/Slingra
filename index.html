@@ -294,6 +294,8 @@ button{cursor:pointer}
   <p class="note">BRouter använder en egen MC-profil som väljer småvägar, undviker storvägar och tätorter. Den mäter inte kurvighet direkt. Kurvigers egen kurvberäkning kräver en betald GraphHopper-nyckel med Kurviger-tillägget.</p>
   <label class="f" for="ghKey">GraphHopper API-nyckel</label>
   <input type="password" id="ghKey" autocomplete="off" placeholder="Bara för Kurviger-motorn">
+  <label class="f" style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:16px;min-height:44px"><input type="checkbox" id="autoPos" style="width:22px;height:22px;accent-color:var(--acc)"> Börja från min position</label>
+  <p class="note">När du börjar planera en ny rutt sätts start automatiskt där du är. Första trycket på kartan blir då mål.</p>
   <label class="f" for="speed">Snitthastighet för tidsberäkning (km/h)</label>
   <input type="text" id="speed" inputmode="numeric" value="">
   <p class="note">Lämna tomt för standard: 80 km/h (Snabbast), 65 (Kurvigt), 58 (Extra kurvigt).</p>
@@ -305,7 +307,7 @@ button{cursor:pointer}
 <div class="dlg" id="dAbout"><div class="card">
   <div class="about"><img src="jesper.jpg" alt="Jesper"><div><h2 style="margin:0">Slingra<small>Jespers MC-ruttare</small></h2><p class="note" style="margin-top:6px">Planera vägen som slingrar sig fram – inte den som går fortast.</p></div></div>
   <ol class="help">
-    <li><b>1</b><span><strong>Sätt start och mål</strong>Tryck på kartan – första trycket blir start (S), andra mål (M). Du kan också söka på en adress, eller trycka på ◎ för din position.</span></li>
+    <li><b>1</b><span><strong>Sätt start och mål</strong>Start sätts automatiskt där du är – tryck på kartan för mål. Vill du starta någon annanstans: sök en adress och välj Start, eller stäng av funktionen under Inställningar.</span></li>
     <li><b>2</b><span><strong>Välj hur kurvigt</strong>Snabbast, Kurvigt eller Extra kurvigt. Bocka i om du vill undvika motorväg och grus, eller köra en rundtur tillbaka till start.</span></li>
     <li><b>3</b><span><strong>Forma rutten</strong>Varje nytt tryck blir en vägpunkt där den passar bäst. Dra punkterna för att flytta dem, tryck på en punkt för att ta bort den.</span></li>
     <li><b>4</b><span><strong>Ordna i listan</strong>Listknappen ☰ till höger öppnar alla vägpunkter. Dra i ≡ för att byta ordning, tryck på + för att lägga till en punkt på exakt rätt ställe.</span></li>
@@ -314,7 +316,7 @@ button{cursor:pointer}
     <li><b>6</b><span><strong>Spara favoriter</strong>Spara rutt lägger den under Mina rutter på den här telefonen. Ångra-pilen tar tillbaka senaste ändringen.</span></li>
   </ol>
   <p class="note">Tips: lägg vägpunkter mitt på en väg, inte i korsningar – då blir både rutten och Garmin-navigeringen lugnare.</p>
-  <p class="note">Kartdata © OpenStreetMap-bidragsgivare · Rutter: BRouter · Sök: Nominatim · Version 1.6 (20 dec 2026)</p>
+  <p class="note">Kartdata © OpenStreetMap-bidragsgivare · Rutter: BRouter · Sök: Nominatim · Version 1.7 (20 dec 2026)</p>
   <div class="btns"><button class="btn pri" id="aOk" style="grid-column:1/-1">Kör!</button></div>
 </div></div>
 
@@ -559,7 +561,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 // ---------- state ----------
 let pts = store.get('cur', []);          // [{lat,lng,name}]
 let mode = store.get('mode', 'curvy');
-let settings = Object.assign({engine:'brouter', key:'', speed:''}, store.get('settings', {}));
+let settings = Object.assign({engine:'brouter', key:'', speed:'', autoPos:true}, store.get('settings', {}));
 let opts = Object.assign({mw:true, unp:true, round:false}, store.get('opts', {}));
 let route = null;                         // {coords:[[lat,lng,ele]], dist, time, asc}
 let history = [];
@@ -674,7 +676,7 @@ function renderList(){
   const has = route && pts.length >= 2;
   $('bGpx').disabled = !has; $('bSave').disabled = !has; $('bRev').disabled = pts.length < 2;
   if (n === 0) setStatus('Tryck på kartan för att sätta start.');
-  else if (n === 1 && !opts.round) setStatus('Tryck på kartan för att sätta mål.');
+  else if (n === 1 && !opts.round) setStatus(pts[0].name === 'Min position' ? 'Start: din position. Tryck på kartan för att sätta mål.' : 'Tryck på kartan för att sätta mål.');
 }
 $('pts').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -820,7 +822,7 @@ $('me').onclick = () => {
 
 // ---------- undo / clear / reverse ----------
 $('undo').onclick = () => { if (!history.length){ toast('Inget att ångra'); return; } pts = JSON.parse(history.pop()); changed(); };
-$('bClr').onclick = () => { if (!pts.length) return; snapshot(); pts = []; changed(); toast('Rensat – tryck Ångra för att ta tillbaka'); };
+$('bClr').onclick = () => { if (!pts.length) return; snapshot(); pts = []; opts.round = false; $('oRound').checked = false; store.set('opts', opts); currentName = ''; changed(); toast('Rensat – tryck Ångra för att ta tillbaka'); autoStart(); };
 $('bRev').onclick = () => { snapshot(); pts.reverse(); changed(); };
 
 // ---------- sheet toggle ----------
@@ -952,9 +954,10 @@ $('saved').onclick = e => {
 };
 
 // ---------- settings ----------
-$('bSet').onclick = () => { $('engine').value = settings.engine; $('ghKey').value = settings.key; $('speed').value = settings.speed; openDlg('dSet'); };
+$('bSet').onclick = () => { $('engine').value = settings.engine; $('ghKey').value = settings.key; $('speed').value = settings.speed; $('autoPos').checked = settings.autoPos !== false; openDlg('dSet'); };
 $('setOk').onclick = () => {
-  settings = {engine:$('engine').value, key:$('ghKey').value.trim(), speed:$('speed').value.replace(/\D/g,'')};
+  settings = {engine:$('engine').value, key:$('ghKey').value.trim(), speed:$('speed').value.replace(/\D/g,''), autoPos:$('autoPos').checked};
+  if (settings.autoPos) autoStart();
   store.set('settings', settings); closeDlg('dSet'); calc();
 };
 
@@ -1089,6 +1092,7 @@ function renderRound(){
 $('bRound').onclick = () => {
   if (pts.length && (!rt.start || hav(rt.start, pts[0]) > 50)) rt.start = {...pts[0]};
   $('rSearch').hidden = true; renderRound(); openDlg('dRound');
+  if (!pts.length && settings.autoPos !== false) $('rMe').click();
 };
 $('rCancel').onclick = () => closeDlg('dRound');
 $('rLen').oninput = () => { rt.mil = +$('rLen').value; $('rLenV').textContent = rt.mil + ' mil'; saveRt(); };
@@ -1234,6 +1238,23 @@ async function makeRound(){
 $('rGo').onclick = makeRound;
 $('bRoundNext').onclick = makeRound;
 
+// ---------- start from current position ----------
+let gettingPos = false;
+function autoStart(){
+  if (settings.autoPos === false || pts.length || gettingPos || !navigator.geolocation) return;
+  gettingPos = true;
+  setStatus('Hämtar din position …');
+  navigator.geolocation.getCurrentPosition(pos => {
+    gettingPos = false;
+    const ll = {lat:+pos.coords.latitude.toFixed(6), lng:+pos.coords.longitude.toFixed(6), name:'Min position'};
+    if (meMarker) map.removeLayer(meMarker);
+    meMarker = L.circleMarker([ll.lat,ll.lng], {radius:8, color:'#fff', weight:3, fillColor:'#3d8bfd', fillOpacity:1}).addTo(map);
+    if (pts.length) return;                       // user already started by hand
+    pts = [ll]; persist(); renderMarkers(); renderList();
+    map.setView([ll.lat, ll.lng], Math.max(map.getZoom(), 10));
+  }, () => { gettingPos = false; renderList(); }, {enableHighAccuracy:false, timeout:10000, maximumAge:120000});
+}
+
 // ---------- about / install ----------
 $('me2').onclick = () => openDlg('dAbout');
 $('aOk').onclick = () => { closeDlg('dAbout'); store.set('seenHelp', true); };
@@ -1244,6 +1265,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.
 renderMode(); renderMarkers(); renderList(); showSum();
 pts.forEach(queueName);
 if (pts.length >= 2){ calc(); }
+autoStart();
 }
 </script>
 </body>
