@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<title>Slingra – MC-rutter</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#1c2024">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231c2024'/%3E%3Cpath d='M14 50c10 0 6-14 18-14s8-14 18-22' fill='none' stroke='%23ff6a13' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1c2024;--panel:#23282d;--line:#343b42;--ink:#f1f2f3;--mute:#a3abb3;--acc:#ff6a13;--ok:#3fbf7f;--via:#3d8bfd}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+#map{flex:1;background:#2a2f34}
+/* top bar */
+#top{position:absolute;z-index:1000;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) 10px 0;display:flex;gap:8px;pointer-events:none}
+#top>*{pointer-events:auto}
+#sbox{flex:1;position:relative}
+#q{width:100%;height:48px;border-radius:12px;border:0;background:var(--panel);padding:0 44px 0 14px;font-size:16px;box-shadow:0 2px 10px #0006;outline:none}
+#q:focus{box-shadow:0 0 0 2px var(--acc),0 2px 10px #0006}
+#qx{position:absolute;right:2px;top:2px;width:44px;height:44px;border:0;background:none;color:var(--mute);font-size:22px;display:none}
+#res{position:absolute;left:0;right:0;top:54px;background:var(--panel);border-radius:12px;box-shadow:0 6px 20px #0008;overflow:hidden;display:none;max-height:60vh;overflow-y:auto}
+#res .r{padding:10px 14px;border-bottom:1px solid var(--line)}
+#res .r b{display:block;font-weight:600}
+#res .r small{color:var(--mute)}
+#res .acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:#2c3238;border-radius:999px;padding:7px 12px;font-size:14px;min-height:36px}
+.chip.s{border-color:var(--ok)}.chip.e{border-color:var(--acc)}.chip.v{border-color:var(--via)}
+.fab{width:48px;height:48px;border-radius:12px;border:0;background:var(--panel);box-shadow:0 2px 10px #0006;display:grid;place-items:center}
+.fab svg{width:24px;height:24px}
+#layers{position:absolute;right:10px;top:calc(env(safe-area-inset-top) + 66px);z-index:1000;display:flex;flex-direction:column;gap:8px}
+/* sheet */
+#sheet{background:var(--panel);border-radius:18px 18px 0 0;box-shadow:0 -4px 20px #0007;z-index:1001;position:relative;max-height:46vh;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
+#grab{height:22px;display:grid;place-items:center;border:0;background:none;width:100%}
+#grab i{width:44px;height:5px;border-radius:3px;background:#56606a}
+#sum{display:flex;align-items:baseline;gap:14px;padding:0 16px 8px;flex-wrap:wrap}
+#sum .big{font:700 27px/1 "Barlow Condensed",sans-serif;letter-spacing:.3px}
+#sum .big small{font-size:17px;color:var(--mute);font-weight:600;margin-left:2px}
+#status{color:var(--mute);font-size:14px;flex-basis:100%}
+#status.err{color:#ff8a7a}
+#body{overflow-y:auto;padding:0 12px 12px}
+.sheet-min #body{display:none}
+.row{display:flex;gap:8px;align-items:center}
+#mode{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 8px}
+#mode button{border:1px solid var(--line);background:#2c3238;border-radius:10px;padding:8px 4px;min-height:44px;font-weight:600;font-size:15px}
+#mode button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1a1a1a}
+#pts{list-style:none;margin:8px 0;padding:0}
+#pts li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+#pts .dot{width:28px;height:28px;border-radius:50%;flex:none;display:grid;place-items:center;font:700 14px "Barlow Condensed",sans-serif;color:#fff}
+#pts .nm{flex:1;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pts .nm small{display:block;color:var(--mute);font-size:12px}
+.ib{width:36px;height:36px;border:0;background:none;color:var(--mute);border-radius:8px;font-size:18px;flex:none}
+.ib:active{background:#333a41}
+.hint{color:var(--mute);font-size:14px;margin:6px 2px 10px}
+.opts{display:flex;gap:14px;flex-wrap:wrap;margin:4px 2px 12px;font-size:15px}
+.opts label{display:flex;gap:6px;align-items:center;min-height:36px}
+.opts input{width:20px;height:20px;accent-color:var(--acc)}
+.btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.btn{min-height:46px;border-radius:12px;border:1px solid var(--line);background:#2c3238;font-weight:600}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#1a1a1a}
+.btn:disabled,.chip:disabled{opacity:.45}
+.more{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 6px}
+.opts{margin:2px 2px 6px!important;gap:4px 14px!important}
+/* dialogs */
+.dlg{position:fixed;inset:0;z-index:2000;background:#000a;display:none;align-items:flex-end;justify-content:center}
+.dlg.on{display:flex}
+.card{background:var(--panel);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom));max-height:85vh;overflow-y:auto}
+.card h2{font:700 24px/1.1 "Barlow Condensed";margin:0 0 12px}
+.card label.f{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+.card input[type=text],.card input[type=password],.card select{width:100%;height:46px;border-radius:10px;border:1px solid var(--line);background:#1c2024;padding:0 12px;font-size:16px}
+.card .note{font-size:13px;color:var(--mute);margin:6px 0}
+.card .btns{margin-top:16px}
+#saved .it{display:flex;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+#saved .it div{flex:1}
+#saved .it small{display:block;color:var(--mute)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:30vh;background:#000d;padding:10px 16px;border-radius:10px;z-index:3000;display:none;font-size:15px;max-width:90vw;text-align:center}
+/* waypoint list editor */
+#dList .card{max-width:640px;height:92vh;max-height:92vh;display:flex;flex-direction:column;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+#dList .hd{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+#dList .hd h2{flex:1;margin:0}
+#wl{list-style:none;margin:0;padding:0;overflow-y:auto;flex:1;touch-action:pan-y}
+#wl li.w{display:flex;align-items:center;gap:6px;padding:6px 0;background:var(--panel);position:relative}
+#wl li.w.drag{z-index:5;box-shadow:0 6px 18px #000a;border-radius:10px;opacity:.95}
+#wl .h{width:40px;height:44px;flex:none;display:grid;place-items:center;color:var(--mute);font-size:20px;touch-action:none;cursor:grab;border:0;background:none}
+#wl .dot{width:28px;height:28px;border-radius:50%;flex:none;display:grid;place-items:center;font:700 14px "Barlow Condensed",sans-serif;color:#fff}
+#wl .nm{flex:1;font-size:15px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;border:0;background:none;text-align:left;padding:4px 0}
+#wl .nm small{display:block;color:var(--mute);font-size:12px}
+#wl li.ins{height:22px;display:flex;align-items:center;justify-content:center}
+#wl li.ins>button{border:1px dashed #4a535c;background:none;color:var(--mute);border-radius:999px;font-size:13px;padding:0 12px;height:26px}
+#wl li.ins.open{height:auto;display:block;padding:6px 0}
+.addbox{display:flex;flex-direction:column;gap:6px;background:#1c2024;border-radius:12px;padding:10px}
+.addbox input{width:100%;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 12px;font-size:16px}
+.addbox .ar{padding:8px 4px;border-bottom:1px solid var(--line);font-size:15px;text-align:left;background:none;border-left:0;border-right:0;border-top:0}
+.addbox .ar small{display:block;color:var(--mute);font-size:12px}
+.addbox .row{flex-wrap:wrap}
+#ptsHead{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+#ptsHead b{font-size:14px;color:var(--mute);font-weight:600}
+/* map markers */
+.wp{width:30px;height:30px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 6px #0008;display:grid;place-items:center;font:700 14px "Barlow Condensed",sans-serif;color:#fff}
+.leaflet-container{font-family:Barlow,sans-serif}
+.leaflet-control-attribution{font-size:10px}
+.leaflet-popup-content-wrapper{background:var(--panel);color:var(--ink);border-radius:12px}
+.leaflet-popup-tip{background:var(--panel)}
+.pop{display:flex;flex-direction:column;gap:6px;min-width:150px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="map" aria-label="Karta"></div>
+
+  <div id="top">
+    <div id="sbox">
+      <input id="q" type="text" placeholder="Sök adress eller plats" autocomplete="off" enterkeyhint="search">
+      <button id="qx" aria-label="Rensa sökning">×</button>
+      <div id="res" role="listbox"></div>
+    </div>
+    <button class="fab" id="me" aria-label="Min position" title="Min position"><svg viewBox="0 0 24 24" fill="none" stroke="#ff6a13" stroke-width="2.2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+  </div>
+  <div id="layers">
+    <button class="fab" id="lay" aria-label="Byt karta" title="Byt karta"><svg viewBox="0 0 24 24" fill="none" stroke="#f1f2f3" stroke-width="2"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/></svg></button>
+    <button class="fab" id="lst" aria-label="Lista med vägpunkter" title="Vägpunkter"><svg viewBox="0 0 24 24" fill="none" stroke="#f1f2f3" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.3" fill="#f1f2f3"/><circle cx="4.5" cy="12" r="1.3" fill="#f1f2f3"/><circle cx="4.5" cy="18" r="1.3" fill="#f1f2f3"/></svg></button>
+    <button class="fab" id="undo" aria-label="Ångra" title="Ångra"><svg viewBox="0 0 24 24" fill="none" stroke="#f1f2f3" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+  </div>
+
+  <section id="sheet">
+    <button id="grab" aria-label="Visa eller dölj panelen"><i></i></button>
+    <div id="sum">
+      <span class="big" id="dist">0<small>km</small></span>
+      <span class="big" id="time">0:00<small>h</small></span>
+      <span class="big" id="asc">0<small>m ↑</small></span>
+      <span id="status">Tryck på kartan för att sätta start.</span>
+    </div>
+    <div id="body">
+      <div id="mode" role="group" aria-label="Rutttyp">
+        <button data-m="fast" aria-pressed="false">Snabbast</button>
+        <button data-m="curvy" aria-pressed="true">Kurvigt</button>
+        <button data-m="xcurvy" aria-pressed="false">Extra kurvigt</button>
+      </div>
+      <div class="btns">
+        <button class="btn pri" id="bGpx" disabled>Exportera GPX</button>
+        <button class="btn" id="bSave" disabled>Spara rutt</button>
+      </div>
+      <div id="ptsHead"><b id="ptsCount">Vägpunkter</b><button class="chip" id="bList">Redigera lista</button></div>
+      <ol id="pts"></ol>
+      <p class="hint" id="hint">Första trycket blir start, andra blir mål. Sedan läggs varje tryck in som vägpunkt där den passar bäst. Dra i punkterna för att flytta dem.</p>
+      <div class="opts">
+        <label><input type="checkbox" id="oMw" checked> Undvik motorväg</label>
+        <label><input type="checkbox" id="oUnp" checked> Undvik grus</label>
+        <label><input type="checkbox" id="oRound"> Rundtur</label>
+      </div>
+      <div class="more">
+        <button class="chip" id="bOpen">Mina rutter</button>
+        <button class="chip" id="bRev" disabled>Vänd riktning</button>
+        <button class="chip" id="bImp">Importera GPX</button>
+        <button class="chip" id="bSet">Inställningar</button>
+        <button class="chip" id="bClr">Rensa</button>
+      </div>
+      <input type="file" id="fImp" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden>
+    </div>
+  </section>
+</div>
+
+<!-- export dialog -->
+<div class="dlg" id="dExp"><div class="card">
+  <h2>Exportera till Garmin</h2>
+  <label class="f" for="eName">Namn på rutten</label>
+  <input type="text" id="eName" maxlength="60">
+  <label class="f" for="eFmt">Format</label>
+  <select id="eFmt">
+    <option value="trk">Spår + vägpunkter (rekommenderas, följer exakt)</option>
+    <option value="rte">Rutt med formningspunkter (Garmin räknar om)</option>
+    <option value="both">Båda i samma fil</option>
+  </select>
+  <p class="note">Spår följer exakt den linje du planerat. En rutt med formningspunkter (en punkt var ~3 km) låter Garmin räkna om men håller sig nära din linje. Välj "Båda" om du vill välja i enheten.</p>
+  <div class="btns">
+    <button class="btn" id="eCancel">Avbryt</button>
+    <button class="btn" id="eShare">Dela till app</button>
+    <button class="btn pri" id="eDl" style="grid-column:1/-1">Ladda ner .gpx</button>
+  </div>
+  <p class="note">"Dela till app" skickar filen direkt till t.ex. Garmin Drive, Garmin Explore, Kurviger eller mejl.</p>
+</div></div>
+
+<!-- waypoint list -->
+<div class="dlg" id="dList"><div class="card">
+  <div class="hd"><h2>Vägpunkter</h2><button class="chip" id="lUndo">Ångra</button></div>
+  <p class="note" style="margin:0 0 8px">Dra i ≡ för att byta ordning. Tryck på + för att lägga till en punkt på just det stället.</p>
+  <ol id="wl"></ol>
+  <div class="btns"><button class="btn" id="lRev">Vänd riktning</button><button class="btn pri" id="lDone">Klar</button></div>
+</div></div>
+
+<!-- saved routes -->
+<div class="dlg" id="dSaved"><div class="card">
+  <h2>Mina rutter</h2>
+  <div id="saved"></div>
+  <div class="btns"><button class="btn" id="sClose" style="grid-column:1/-1">Stäng</button></div>
+</div></div>
+
+<!-- save -->
+<div class="dlg" id="dSave"><div class="card">
+  <h2>Spara rutt</h2>
+  <label class="f" for="sName">Namn</label>
+  <input type="text" id="sName" maxlength="60">
+  <div class="btns"><button class="btn" id="sCancel">Avbryt</button><button class="btn pri" id="sOk">Spara</button></div>
+</div></div>
+
+<!-- settings -->
+<div class="dlg" id="dSet"><div class="card">
+  <h2>Inställningar</h2>
+  <label class="f" for="engine">Ruttmotor</label>
+  <select id="engine">
+    <option value="brouter">BRouter – gratis, ingen nyckel</option>
+    <option value="kurviger">Kurviger via GraphHopper – kräver API-nyckel</option>
+  </select>
+  <p class="note">BRouter använder en egen MC-profil som väljer småvägar, undviker storvägar och tätorter. Den mäter inte kurvighet direkt. Kurvigers egen kurvberäkning kräver en betald GraphHopper-nyckel med Kurviger-tillägget.</p>
+  <label class="f" for="ghKey">GraphHopper API-nyckel</label>
+  <input type="password" id="ghKey" autocomplete="off" placeholder="Bara för Kurviger-motorn">
+  <label class="f" for="speed">Snitthastighet för tidsberäkning (km/h)</label>
+  <input type="text" id="speed" inputmode="numeric" value="">
+  <p class="note">Lämna tomt för att använda ruttmotorns egen tid.</p>
+  <div class="btns"><button class="btn pri" id="setOk" style="grid-column:1/-1">Klar</button></div>
+  <p class="note">Kartdata © OpenStreetMap-bidragsgivare. Rutter: BRouter (brouter.de) eller Kurviger. Sök: Nominatim.</p>
+</div></div>
+
+<div id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+// ---------- BRouter MC profile (derived from BRouter car-vario) ----------
+const PROFILE = `---model:btools.router.KinematicModel
+---context:global
+assign validForCars        = true
+assign avoid_toll          = false  # %avoid_toll% | Avoid paid roads | boolean
+assign avoid_unpaved       = true   # %avoid_unpaved% | Avoid unpaved roads, if possible | boolean
+assign avoid_motorways     = true   # %avoid_motorways% | Avoid motorways | boolean
+assign curvy_level         = 2      # %curvy_level% | 0=fastest .. 3=extra curvy | number
+assign add_beeline         = false  # %add_beeline% | Enable beeline on distant start/end points | boolean
+assign use_offroad         = false  # %use_offroad% | Enable additional roads | boolean
+assign consider_river      = false  # %consider_river% | prefer rivers | boolean
+assign consider_forest     = false  # %consider_forest% | prefer forest | boolean
+assign consider_town       = true   # %consider_town% | bypass towns | boolean
+assign vmax             = 80     # %vmax% | Target speed (in km/h) | number
+assign recup_efficiency = 0.7    # %recup_efficiency% | (ratio) | number
+assign totalweight      = 400    # %totalweight% | Total weight (in kg) | number
+assign f_roll           = 60     # %f_roll% | Rolling friction (in Newton) | number
+assign f_air            = 0.3    # %f_air% | Drag force | number
+assign f_recup          = 200    # %f_recup% | Newton | number
+assign p_standby        = 100    # %p_standby% | Watt | number
+assign turnInstructionMode          = 1     # %turnInstructionMode% | turn instructions | number
+assign pass1coefficient    = 1.3
+---context:way
+assign classifier_none        = 1
+assign classifier_ferry       = 2
+assign is_avoided_toll_road and  avoid_toll toll=yes
+assign is_avoided_motorway and avoid_motorways highway=motorway|motorway_link
+assign isresidentialorliving = or highway=residential|living_street living_street=yes
+assign caraccess
+       switch motorcar=
+              switch motor_vehicle=
+                     switch vehicle=
+                            switch access=
+                                   switch highway=motorway|motorway_link       1
+                                   switch highway=trunk|trunk_link             1
+                                   switch highway=primary|primary_link         1
+                                   switch highway=secondary|secondary_link     1
+                                   switch highway=tertiary|tertiary_link       1
+                                   switch highway=unclassified                 1
+                                   switch and highway=track use_offroad        1
+                                   switch and highway=road use_offroad         1
+                                   switch route=ferry                          1
+                                   switch isresidentialorliving                1
+                                   switch highway=service                      1
+                                   0
+                                   access=yes|permissive|designated|destination
+                            vehicle=yes|designated|destination
+                     motor_vehicle=yes|permissive|designated|destination
+              motorcar=yes|permissive|designated|destination
+assign caraccess_destination
+       switch motorcar=
+              switch motor_vehicle=
+                     switch vehicle=
+                            access=destination
+                            vehicle=destination
+                     motor_vehicle=destination
+              motorcar=destination
+assign initialclassifier =
+     if route=ferry then classifier_ferry
+     else classifier_none
+assign initialcost =
+     if      ( and highway= not route=ferry ) then 10000
+     else if ( equal initialclassifier classifier_ferry ) then 10000
+     else 0
+assign accessspeedlimit = if caraccess then 999 else 0
+assign isbadoneway = if reversedirection=yes then ( if oneway= then junction=roundabout else oneway=yes|true|1 ) else oneway=-1
+assign onewayspeedlimit = if isbadoneway then 0 else 999
+assign islinktype = highway=motorway_link|trunk_link|primary_link|secondary_link|tertiary_link
+assign maxspeed_surface =
+  switch or surface= surface=paved|asphalt|concrete 999
+  switch surface=paving_stones|cobblestone|sett 30
+  switch surface=fine_gravel ( switch avoid_unpaved 3 10 )
+  switch avoid_unpaved 1 2
+assign maxspeed_tracktype =
+  switch tracktype= 999
+  switch tracktype=grade1 40
+  switch tracktype=grade2 ( switch avoid_unpaved 2 5 )
+  1
+assign maxspeed_implicit =
+  switch highway=motorway                  999
+  switch highway=motorway_link             130
+  switch highway=trunk                     250
+  switch highway=trunk_link                100
+  switch highway=primary|primary_link      100
+  switch highway=secondary|secondary_link   90
+  switch highway=tertiary|tertiary_link     80
+  switch highway=unclassified               50
+  switch route=ferry                        10
+  switch highway=bridleway                  10
+  switch isresidentialorliving              30
+  switch highway=service                    30
+  switch highway=track|road|path switch tracktype=grade1 30 5
+  0
+assign maxspeed_forward =
+  switch maxspeed:forward=50 50
+  switch maxspeed:forward=30 30
+  switch maxspeed:forward=40 40
+  switch maxspeed:forward=60 60
+  switch maxspeed:forward=70 70
+  switch maxspeed:forward=80 80
+  switch maxspeed:forward=90 90
+  switch maxspeed:forward=100 100
+  switch maxspeed:forward=110 110
+  switch maxspeed:forward=120 120
+  999
+assign maxspeed_backward =
+  switch maxspeed:backward=50 50
+  switch maxspeed:backward=30 30
+  switch maxspeed:backward=40 40
+  switch maxspeed:backward=60 60
+  switch maxspeed:backward=70 70
+  switch maxspeed:backward=80 80
+  switch maxspeed:backward=90 90
+  switch maxspeed:backward=100 100
+  switch maxspeed:backward=110 110
+  switch maxspeed:backward=120 120
+  999
+assign maxspeed_explicit =
+  switch maxspeed=50 50
+  switch maxspeed=30 30
+  switch maxspeed=40 40
+  switch maxspeed=60 60
+  switch maxspeed=70 70
+  switch maxspeed=80 80
+  switch maxspeed=90 90
+  switch maxspeed=100 100
+  switch maxspeed=110 110
+  switch maxspeed=120 120
+  if reversedirection=yes then maxspeed_backward else maxspeed_forward
+assign maxspeed =
+  min onewayspeedlimit
+  min accessspeedlimit
+  min maxspeed_explicit
+  min maxspeed_implicit
+  min maxspeed_surface maxspeed_tracktype
+assign town_penalty
+   switch consider_town
+     switch estimated_town_class=  0
+     switch estimated_town_class=1  5
+     switch estimated_town_class=2  9
+     switch estimated_town_class=3  12
+     switch estimated_town_class=4  13
+     switch estimated_town_class=5  14
+     switch estimated_town_class=6  16 99 0
+assign bigroad_penalty =
+  switch highway=motorway|motorway_link multiply curvy_level 1.2
+  switch highway=trunk|trunk_link       multiply curvy_level 0.8
+  switch highway=primary|primary_link   multiply curvy_level 0.35
+  switch highway=secondary|secondary_link multiply curvy_level 0.08
+  switch isresidentialorliving          multiply curvy_level 0.6
+  switch highway=service                multiply curvy_level 0.8
+  switch or highway=track highway=road  multiply curvy_level 1.0
+  0
+assign costfactor =
+  if ( equal maxspeed 0 ) then 10000
+  else if is_avoided_toll_road then 10000
+  else if is_avoided_motorway then 10
+  else min 9999
+  add bigroad_penalty
+  town_penalty
+assign minspeed =
+    switch highway=motorway|motorway_link|trunk  75 0
+assign priorityclassifier =
+  if      ( highway=motorway                  ) then  30
+  else if ( highway=motorway_link             ) then  29
+  else if ( highway=trunk                     ) then  28
+  else if ( highway=trunk_link                ) then  27
+  else if ( highway=primary                   ) then  26
+  else if ( highway=primary_link              ) then  25
+  else if ( highway=secondary                 ) then  24
+  else if ( highway=secondary_link            ) then  23
+  else if ( highway=tertiary                  ) then  22
+  else if ( highway=tertiary_link             ) then  21
+  else if ( highway=unclassified              ) then  20
+  else if ( isresidentialorliving             ) then  6
+  else if ( highway=service                   ) then  6
+  else if ( highway=track                     ) then if tracktype=grade1 then 4 else 2
+  else if ( highway=bridleway|road            ) then  2
+  else 0
+assign isgoodoneway = if reversedirection=yes then oneway=-1
+                      else if oneway= then junction=roundabout else oneway=yes|true|1
+assign isroundabout = junction=roundabout
+assign isgoodforcars = if greater priorityclassifier 6 then true
+                  else if or isresidentialorliving highway=service then true
+                  else if ( and highway=track tracktype=grade1 ) then true
+                  else false
+assign classifiermask add          isbadoneway
+                      add multiply isgoodoneway   2
+                      add multiply isroundabout   4
+                      add multiply islinktype     8
+                      add multiply isgoodforcars 16
+                      add multiply isresidentialorliving 32
+                          multiply caraccess_destination 64
+---context:node
+assign caraccess
+       switch motorcar=
+              switch motor_vehicle=
+                     switch vehicle=
+                            switch access=
+                                   not barrier=gate|bollard|lift_gate|cycle_barrier
+                                   access=yes|permissive|designated|destination
+                            vehicle=yes|permissive|designated|destination
+                     motor_vehicle=yes|permissive|designated|destination
+              motorcar=yes|permissive|designated|destination
+assign initialcost =
+       switch and avoid_toll barrier=toll_booth 1000000
+       switch caraccess
+              0
+              1000000
+assign maxspeed =
+       if or crossing=traffic_signals highway=traffic_signals
+       then
+         switch greater way:priorityclassifier 24 5
+         switch greater way:priorityclassifier 22 3
+         switch greater way:priorityclassifier 20 1
+         0
+       else if railway=level_crossing then 0
+       else 999
+`;
+
+const BR = 'https://brouter.de/brouter';
+const MODES = {
+  fast:   {curvy:0,   vmax:110, town:0, label:'Snabbast', gh:'motorcycle_fastest.kurviger.com'},
+  curvy:  {curvy:2,   vmax:80,  town:1, label:'Kurvigt', gh:'motorcycle_curvature.kurviger.com'},
+  xcurvy: {curvy:3.5, vmax:65,  town:1, label:'Extra kurvigt', gh:'motorcycle_curvature.kurviger.com'}
+};
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem('slingra.'+k); return v==null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem('slingra.'+k, JSON.stringify(v)); }catch(e){} }
+};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---------- state ----------
+let pts = store.get('cur', []);          // [{lat,lng,name}]
+let mode = store.get('mode', 'curvy');
+let settings = Object.assign({engine:'brouter', key:'', speed:''}, store.get('settings', {}));
+let opts = Object.assign({mw:true, unp:true, round:false}, store.get('opts', {}));
+let route = null;                         // {coords:[[lat,lng,ele]], dist, time, asc}
+let history = [];
+let reqId = 0;
+
+// ---------- map ----------
+const map = L.map('map', {zoomControl:false, attributionControl:true}).setView(store.get('view',[59.86,17.64,9]).slice(0,2), store.get('view',[0,0,9])[2]);
+const LAYERS = [
+  ['Karta', L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'© OpenStreetMap'})],
+  ['Topo', L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {maxZoom:17, subdomains:'abc', attribution:'© OpenStreetMap, SRTM | © OpenTopoMap (CC-BY-SA)'})],
+  ['Satellit', L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom:19, attribution:'Esri, Maxar, Earthstar Geographics'})]
+];
+let li = store.get('layer', 0) % LAYERS.length;
+LAYERS[li][1].addTo(map);
+$('lay').onclick = () => { map.removeLayer(LAYERS[li][1]); li = (li+1)%LAYERS.length; LAYERS[li][1].addTo(map); store.set('layer', li); toast(LAYERS[li][0]); };
+map.on('moveend', () => { const c = map.getCenter(); store.set('view', [c.lat, c.lng, map.getZoom()]); });
+
+const casing = L.polyline([], {color:'#3a1500', weight:9, opacity:.55}).addTo(map);
+const line = L.polyline([], {color:'#ff6a13', weight:5.5, opacity:.95}).addTo(map);
+const markers = L.layerGroup().addTo(map);
+let meMarker = null;
+
+// ---------- helpers ----------
+function toast(t, ms=2200){ const el=$('toast'); el.textContent=t; el.style.display='block'; clearTimeout(toast.t); toast.t=setTimeout(()=>el.style.display='none', ms); }
+function setStatus(t, err){ const s=$('status'); s.textContent=t; s.classList.toggle('err', !!err); }
+function hav(a, b){ const R=6371000, r=Math.PI/180, dLat=(b.lat-a.lat)*r, dLng=(b.lng-a.lng)*r; const x=Math.sin(dLat/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLng/2)**2; return 2*R*Math.asin(Math.sqrt(x)); }
+function snapshot(){ history.push(JSON.stringify(pts)); if (history.length>50) history.shift(); }
+function colorFor(i, n){ return i===0 ? 'var(--ok)' : (i===n-1 && n>1 ? 'var(--acc)' : 'var(--via)'); }
+function labelFor(i, n){ return i===0 ? 'S' : (i===n-1 && n>1 ? 'M' : String(i)); }
+function fmtTime(s){ const h=Math.floor(s/3600), m=Math.round((s%3600)/60); return h+':'+String(m).padStart(2,'0'); }
+
+// ---------- reverse geocode names ----------
+const nameQ = [];
+let nameBusy = false;
+function queueName(p){ if (!p.name) { nameQ.push(p); pumpNames(); } }
+async function pumpNames(){
+  if (nameBusy) return; nameBusy = true;
+  while (nameQ.length){
+    const p = nameQ.shift();
+    if (!pts.includes(p) || p.name) continue;
+    try{
+      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&accept-language=sv&lat=${p.lat}&lon=${p.lng}`);
+      const j = await r.json(); const a = j.address || {};
+      p.name = [a.road || a.hamlet || a.village || a.suburb, a.village || a.town || a.city || a.municipality].filter((v,i,arr)=>v && arr.indexOf(v)===i).join(', ') || (j.display_name||'').split(',').slice(0,2).join(',');
+      renderList(); persist();
+    }catch(e){}
+    await new Promise(r=>setTimeout(r, 1100));   // Nominatim: max 1 req/s
+  }
+  nameBusy = false;
+}
+
+// ---------- waypoint handling ----------
+function addPoint(latlng, where){
+  snapshot();
+  const p = {lat:+latlng.lat.toFixed(6), lng:+latlng.lng.toFixed(6), name: latlng.name || ''};
+  if (typeof where === 'number') pts.splice(Math.max(0, Math.min(where, pts.length)), 0, p);
+  else if (where === 'start') pts.unshift(p);
+  else if (where === 'end' || pts.length < 2) pts.push(p);
+  else {
+    // insert where it adds the least detour
+    let best = 1, bestCost = Infinity;
+    for (let i=0; i<pts.length-1; i++){
+      const c = hav(pts[i], p) + hav(p, pts[i+1]) - hav(pts[i], pts[i+1]);
+      if (c < bestCost){ bestCost = c; best = i+1; }
+    }
+    pts.splice(best, 0, p);
+  }
+  queueName(p); changed();
+}
+function removePoint(i){ snapshot(); pts.splice(i,1); changed(); }
+function movePoint(i, d){ const j=i+d; if (j<0||j>=pts.length) return; snapshot(); [pts[i],pts[j]]=[pts[j],pts[i]]; changed(); }
+
+map.on('click', e => {
+  if ($('res').style.display === 'block'){ hideRes(); return; }
+  if (pendingIns != null){ const i = pendingIns; pendingIns = null; addPoint(e.latlng, i); openList(); return; }
+  addPoint(e.latlng, pts.length===0 ? 'start' : (pts.length===1 ? 'end' : 'via'));
+});
+
+function renderMarkers(){
+  markers.clearLayers();
+  const n = pts.length;
+  pts.forEach((p, i) => {
+    const icon = L.divIcon({className:'', html:`<div class="wp" style="background:${colorFor(i,n)}">${labelFor(i,n)}</div>`, iconSize:[30,30], iconAnchor:[15,15]});
+    const m = L.marker([p.lat,p.lng], {icon, draggable:true, autoPan:true}).addTo(markers);
+    m.on('dragstart', snapshot);
+    m.on('dragend', ev => { const ll = ev.target.getLatLng(); p.lat=+ll.lat.toFixed(6); p.lng=+ll.lng.toFixed(6); p.name=''; queueName(p); changed(); });
+    m.on('click', () => {
+      const div = document.createElement('div'); div.className='pop';
+      div.innerHTML = `<b>${esc(p.name || 'Punkt '+labelFor(i,n))}</b>`;
+      const mk = (t, fn) => { const b=document.createElement('button'); b.className='chip'; b.textContent=t; b.onclick=()=>{ map.closePopup(); fn(); }; div.appendChild(b); };
+      if (i!==0) mk('Gör till start', ()=>{ snapshot(); pts.splice(i,1); pts.unshift(p); changed(); });
+      if (i!==n-1) mk('Gör till mål', ()=>{ snapshot(); pts.splice(i,1); pts.push(p); changed(); });
+      mk('Ta bort', ()=>removePoint(i));
+      L.popup({closeButton:false, offset:[0,-10]}).setLatLng([p.lat,p.lng]).setContent(div).openOn(map);
+    });
+  });
+}
+
+function renderList(){
+  const n = pts.length;
+  $('pts').innerHTML = pts.map((p,i)=>`<li>
+    <span class="dot" style="background:${colorFor(i,n)}">${labelFor(i,n)}</span>
+    <span class="nm">${esc(p.name || (p.lat.toFixed(4)+', '+p.lng.toFixed(4)))}<small>${i===0?'Start':(i===n-1&&n>1?'Mål':'Vägpunkt')}</small></span>
+    <button class="ib" data-a="up" data-i="${i}" aria-label="Flytta upp">↑</button>
+    <button class="ib" data-a="dn" data-i="${i}" aria-label="Flytta ner">↓</button>
+    <button class="ib" data-a="rm" data-i="${i}" aria-label="Ta bort">✕</button></li>`).join('');
+  $('hint').style.display = n < 3 ? 'block' : 'none';
+  $('ptsCount').textContent = n ? `Vägpunkter (${n})` : 'Vägpunkter';
+  if ($('dList').classList.contains('on') && !dragging) renderWL();
+  const has = route && pts.length >= 2;
+  $('bGpx').disabled = !has; $('bSave').disabled = !has; $('bRev').disabled = pts.length < 2;
+  if (n === 0) setStatus('Tryck på kartan för att sätta start.');
+  else if (n === 1 && !opts.round) setStatus('Tryck på kartan för att sätta mål.');
+}
+$('pts').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const i = +b.dataset.i;
+  if (b.dataset.a==='up') movePoint(i,-1); else if (b.dataset.a==='dn') movePoint(i,1); else removePoint(i);
+  const p = pts[i]; if (b.dataset.a !== 'rm' && p) map.panTo([p.lat,p.lng]);
+};
+
+function persist(){ store.set('cur', pts); }
+let tmr;
+function changed(){ persist(); renderMarkers(); renderList(); clearTimeout(tmr); tmr = setTimeout(calc, 250); }
+
+// ---------- routing ----------
+function routePoints(){ const r = pts.slice(); if (opts.round && r.length >= 2) r.push(r[0]); else if (opts.round && r.length===1) return []; return r; }
+
+async function profileId(force){
+  let id = store.get('profileId', null);
+  if (id && !force) return id;
+  const r = await fetch(BR + '/profile', {method:'POST', body: PROFILE});
+  const j = await r.json();
+  if (!j.profileid) throw new Error(j.error || 'Kunde inte ladda upp profilen');
+  store.set('profileId', j.profileid);
+  return j.profileid;
+}
+
+async function brouter(points, retry){
+  const M = MODES[mode];
+  const ll = points.map(p => `${p.lng},${p.lat}`).join('|');
+  let prof, params = `&profile:curvy_level=${M.curvy}&profile:vmax=${M.vmax}&profile:consider_town=${M.town}&profile:avoid_motorways=${opts.mw?1:0}&profile:avoid_unpaved=${opts.unp?1:0}`;
+  try { prof = await profileId(retry); }
+  catch(e){ prof = 'car-vario'; params = `&profile:avoid_motorways=${opts.mw?1:0}&profile:avoid_unpaved=${opts.unp?1:0}&profile:consider_town=${M.town}&profile:vmax=${M.vmax}`; }
+  const url = `${BR}?lonlats=${ll}&profile=${encodeURIComponent(prof)}&alternativeidx=0&format=geojson${params}`;
+  const r = await fetch(url);
+  const txt = await r.text();
+  if (!r.ok || txt.trim()[0] !== '{'){
+    if (!retry && /profile|not found|file/i.test(txt) && prof.startsWith('custom_')) return brouter(points, true);
+    throw new Error(txt.slice(0,160) || ('HTTP '+r.status));
+  }
+  const j = JSON.parse(txt);
+  const f = j.features[0], pr = f.properties || {};
+  return {coords: f.geometry.coordinates.map(c=>[c[1],c[0],c[2]]), dist:+pr['track-length']||0, time:+pr['total-time']||0, asc:+pr['filtered ascend']||0};
+}
+
+async function graphhopper(points){
+  if (!settings.key) throw new Error('Ange GraphHopper-nyckel under Inställningar');
+  const M = MODES[mode];
+  const body = {points: points.map(p=>[p.lng,p.lat]), profile:M.gh, points_encoded:false, instructions:false, elevation:true, 'ch.disable':true};
+  if (opts.mw) body.avoid_motorways = true;
+  if (opts.unp) body.avoid_unpaved_roads = true;
+  const r = await fetch('https://graphhopper.com/api/1/route?key=' + encodeURIComponent(settings.key), {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.message || ('HTTP '+r.status));
+  const p = j.paths[0];
+  return {coords: p.points.coordinates.map(c=>[c[1],c[0],c[2]||0]), dist:p.distance, time:p.time/1000, asc:p.ascend||0};
+}
+
+async function calc(){
+  const points = routePoints();
+  if (points.length < 2){ route = null; line.setLatLngs([]); casing.setLatLngs([]); showSum(); renderList(); return; }
+  const id = ++reqId;
+  setStatus('Beräknar rutt …');
+  try{
+    const r = settings.engine === 'kurviger' ? await graphhopper(points) : await brouter(points);
+    if (id !== reqId) return;
+    route = r;
+    const ll = r.coords.map(c=>[c[0],c[1]]);
+    line.setLatLngs(ll); casing.setLatLngs(ll);
+    showSum();
+    setStatus(`${MODES[mode].label} · ${settings.engine==='kurviger'?'Kurviger':'BRouter'} · ${pts.length} punkter`);
+  }catch(e){
+    if (id !== reqId) return;
+    route = null; line.setLatLngs([]); casing.setLatLngs([]); showSum();
+    setStatus('Kunde inte räkna rutten: ' + (e.message||e), true);
+  }
+  renderList();
+}
+function showSum(){
+  const d = route ? route.dist/1000 : 0;
+  const t = route ? (settings.speed && +settings.speed>0 ? d/(+settings.speed)*3600 : route.time) : 0;
+  $('dist').innerHTML = `${d < 100 ? d.toFixed(1).replace('.',',') : Math.round(d)}<small>km</small>`;
+  $('time').innerHTML = `${fmtTime(t)}<small>h</small>`;
+  $('asc').innerHTML = `${Math.round(route ? route.asc : 0)}<small>m ↑</small>`;
+}
+
+// ---------- mode & options ----------
+function renderMode(){ document.querySelectorAll('#mode button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.m===mode)); }
+$('mode').onclick = e => { const b=e.target.closest('button'); if(!b) return; mode=b.dataset.m; store.set('mode',mode); renderMode(); calc(); };
+const optMap = {oMw:'mw', oUnp:'unp', oRound:'round'};
+for (const [el,k] of Object.entries(optMap)){ $(el).checked = opts[k]; $(el).onchange = () => { opts[k] = $(el).checked; store.set('opts', opts); calc(); }; }
+
+// ---------- search ----------
+let sT, sAbort;
+$('q').oninput = () => {
+  const v = $('q').value.trim(); $('qx').style.display = v ? 'block' : 'none';
+  clearTimeout(sT); if (v.length < 3){ hideRes(); return; }
+  sT = setTimeout(()=>search(v), 450);
+};
+$('q').onkeydown = e => { if (e.key==='Enter'){ clearTimeout(sT); search($('q').value.trim()); $('q').blur(); } };
+$('qx').onclick = () => { $('q').value=''; $('qx').style.display='none'; hideRes(); };
+function hideRes(){ $('res').style.display='none'; }
+async function search(v){
+  if (!v) return;
+  sAbort?.abort(); sAbort = new AbortController();
+  const c = map.getCenter();
+  try{
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=sv&addressdetails=1&q=${encodeURIComponent(v)}&viewbox=${c.lng-3},${c.lat+2},${c.lng+3},${c.lat-2}`, {signal:sAbort.signal});
+    const j = await r.json();
+    const res = $('res');
+    if (!j.length){ res.innerHTML = '<div class="r"><small>Inga träffar</small></div>'; res.style.display='block'; return; }
+    res.innerHTML = j.map((x,i)=>{
+      const parts = (x.display_name||'').split(',');
+      return `<div class="r"><b>${esc(parts[0])}</b><small>${esc(parts.slice(1,4).join(','))}</small>
+      <div class="acts"><button class="chip s" data-i="${i}" data-w="start">Start</button><button class="chip v" data-i="${i}" data-w="via">Vägpunkt</button><button class="chip e" data-i="${i}" data-w="end">Mål</button><button class="chip" data-i="${i}" data-w="show">Visa</button></div></div>`;
+    }).join('');
+    res.style.display='block';
+    res.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      const x = j[+b.dataset.i]; const ll = {lat:+x.lat, lng:+x.lon, name:(x.display_name||'').split(',').slice(0,2).join(',')};
+      hideRes(); $('q').blur();
+      if (b.dataset.w === 'show'){ map.setView([ll.lat,ll.lng], 13); return; }
+      if (b.dataset.w === 'start') { if (pts.length) { snapshot(); pts.shift(); } }
+      if (b.dataset.w === 'end' && pts.length >= 2) { snapshot(); pts.pop(); }
+      addPoint(ll, b.dataset.w === 'start' ? 'start' : b.dataset.w === 'end' ? 'end' : (pts.length < 2 ? 'end' : 'via'));
+      map.setView([ll.lat,ll.lng], Math.max(map.getZoom(), 11));
+    };
+  }catch(e){ if (e.name !== 'AbortError') toast('Sökningen misslyckades'); }
+}
+
+// ---------- my position ----------
+$('me').onclick = () => {
+  if (!navigator.geolocation){ toast('Position stöds inte här'); return; }
+  toast('Hämtar position …');
+  navigator.geolocation.getCurrentPosition(pos => {
+    const ll = {lat:pos.coords.latitude, lng:pos.coords.longitude, name:'Min position'};
+    if (meMarker) map.removeLayer(meMarker);
+    meMarker = L.circleMarker([ll.lat,ll.lng], {radius:8, color:'#fff', weight:3, fillColor:'#3d8bfd', fillOpacity:1}).addTo(map);
+    map.setView([ll.lat,ll.lng], 13);
+    if (pts.length === 0) addPoint(ll, 'start');
+    else { meMarker.bindPopup(Object.assign(document.createElement('button'), {className:'chip s', textContent:'Sätt som start', onclick:()=>{ map.closePopup(); snapshot(); pts.shift(); addPoint(ll,'start'); }})).openPopup(); }
+  }, () => toast('Kunde inte hämta position. Kräver att sidan öppnas via https.'), {enableHighAccuracy:true, timeout:10000});
+};
+
+// ---------- undo / clear / reverse ----------
+$('undo').onclick = () => { if (!history.length){ toast('Inget att ångra'); return; } pts = JSON.parse(history.pop()); changed(); };
+$('bClr').onclick = () => { if (!pts.length) return; snapshot(); pts = []; changed(); toast('Rensat – tryck Ångra för att ta tillbaka'); };
+$('bRev').onclick = () => { snapshot(); pts.reverse(); changed(); };
+
+// ---------- sheet toggle ----------
+$('grab').onclick = () => { $('sheet').classList.toggle('sheet-min'); setTimeout(()=>map.invalidateSize(), 50); };
+
+// ---------- GPX ----------
+const xesc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+function shapingPoints(coords, stepM){
+  const out = []; let acc = 0;
+  for (let i=1; i<coords.length; i++){
+    acc += hav({lat:coords[i-1][0], lng:coords[i-1][1]}, {lat:coords[i][0], lng:coords[i][1]});
+    if (acc >= stepM){ out.push(coords[i]); acc = 0; }
+  }
+  return out;
+}
+function buildGpx(name, fmt){
+  const n = pts.length, now = new Date().toISOString();
+  const wName = (p,i) => p.name || (i===0 ? 'Start' : i===n-1 ? 'Mål' : 'Punkt '+i);
+  const pt = (c, tag, inner='') => `<${tag} lat="${c[0].toFixed(6)}" lon="${c[1].toFixed(6)}">${c[2]!=null && !isNaN(c[2]) ? `<ele>${(+c[2]).toFixed(1)}</ele>` : ''}${inner}</${tag}>`;
+  let g = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Slingra" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">\n<metadata><name>${xesc(name)}</name><time>${now}</time></metadata>\n`;
+  if (fmt !== 'rte') pts.forEach((p,i) => { g += pt([p.lat,p.lng], 'wpt', `<name>${xesc(wName(p,i))}</name>`) + '\n'; });
+  if (fmt !== 'trk'){
+    // route: user's points as via points + shaping points every ~3 km, in order along the track
+    const all = route.coords;
+    const userIdx = routePoints().map(p => { let bi=0, bd=Infinity; all.forEach((c,k)=>{ const d=(c[0]-p.lat)**2+(c[1]-p.lng)**2; if (d<bd){bd=d;bi=k;} }); return bi; });
+    const shp = []; let acc = 0;
+    for (let k=1; k<all.length; k++){ acc += hav({lat:all[k-1][0],lng:all[k-1][1]},{lat:all[k][0],lng:all[k][1]}); if (acc >= 3000){ shp.push(k); acc = 0; } }
+    const rp = routePoints();
+    const list = rp.map((p,i)=>({k:userIdx[i], c:[p.lat,p.lng,null], name: wName(p, i >= n ? 0 : i), via:true}))
+      .concat(shp.filter(k => userIdx.every(u => Math.abs(u-k) > 3)).map((k,j)=>({k, c:all[k], name:'Form '+(j+1), via:false})))
+      .sort((a,b)=>a.k-b.k);
+    // keep start first / end last even if snapped oddly
+    g += `<rte><name>${xesc(name)}</name>\n`;
+    list.forEach(x => { g += pt(x.c, 'rtept', `<name>${xesc(x.name)}</name>${x.via ? '' : '<sym>Waypoint</sym><type>Shaping</type>'}`) + '\n'; });
+    g += `</rte>\n`;
+  }
+  if (fmt !== 'rte'){
+    g += `<trk><name>${xesc(name)}</name><trkseg>\n`;
+    route.coords.forEach(c => { g += pt(c, 'trkpt') + '\n'; });
+    g += `</trkseg></trk>\n`;
+  }
+  return g + '</gpx>\n';
+}
+function defaultName(){
+  const a = pts[0]?.name?.split(',')[0] || 'Start', b = opts.round ? 'runt' : (pts[pts.length-1]?.name?.split(',')[0] || 'Mål');
+  return `${a} – ${b}`;
+}
+function fileName(n){ return (n.replace(/[^\p{L}\p{N} _.-]/gu,'').trim().replace(/\s+/g,'_') || 'rutt') + '.gpx'; }
+function openDlg(id){ $(id).classList.add('on'); }
+function closeDlg(id){ $(id).classList.remove('on'); }
+document.querySelectorAll('.dlg').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.classList.remove('on'); }));
+$('bGpx').onclick = () => { $('eName').value = currentName || defaultName(); $('eFmt').value = store.get('gpxFmt','trk'); openDlg('dExp'); };
+let currentName = '';
+$('eCancel').onclick = () => closeDlg('dExp');
+$('eFmt').onchange = () => store.set('gpxFmt', $('eFmt').value);
+function gpxBlob(){ const nm = $('eName').value.trim() || defaultName(); return {nm, blob:new Blob([buildGpx(nm, $('eFmt').value)], {type:'application/gpx+xml'})}; }
+$('eDl').onclick = () => {
+  const {nm, blob} = gpxBlob();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileName(nm);
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+  closeDlg('dExp'); toast('GPX nedladdad');
+};
+$('eShare').onclick = async () => {
+  const {nm, blob} = gpxBlob();
+  const file = new File([blob], fileName(nm), {type:'application/gpx+xml'});
+  try{
+    if (navigator.canShare && navigator.canShare({files:[file]})) { await navigator.share({files:[file], title:nm}); closeDlg('dExp'); }
+    else toast('Delning stöds inte här – använd Ladda ner');
+  }catch(e){ if (e.name !== 'AbortError') toast('Delningen avbröts'); }
+};
+
+// ---------- import GPX ----------
+$('bImp').onclick = () => $('fImp').click();
+$('fImp').onchange = async () => {
+  const f = $('fImp').files[0]; if (!f) return;
+  try{
+    const doc = new DOMParser().parseFromString(await f.text(), 'application/xml');
+    let nodes = [...doc.getElementsByTagName('rtept')];
+    if (!nodes.length) nodes = [...doc.getElementsByTagName('wpt')];
+    let fromTrack = false;
+    if (!nodes.length){ const t=[...doc.getElementsByTagName('trkpt')]; const step=Math.max(1, Math.ceil(t.length/25)); nodes = t.filter((_,i)=>i%step===0 || i===t.length-1); fromTrack = true; }
+    if (nodes.length < 2) throw 0;
+    snapshot();
+    pts = nodes.slice(0, 60).map(nd => ({lat:+(+nd.getAttribute('lat')).toFixed(6), lng:+(+nd.getAttribute('lon')).toFixed(6), name:(nd.getElementsByTagName('name')[0]?.textContent||'').trim()}));
+    pts.forEach(queueName);
+    changed(); map.fitBounds(L.latLngBounds(pts.map(p=>[p.lat,p.lng])), {padding:[40,40]});
+    toast(fromTrack ? 'Spår importerat som vägpunkter' : `${pts.length} punkter importerade`);
+  }catch(e){ toast('Kunde inte läsa GPX-filen'); }
+  $('fImp').value = '';
+};
+
+// ---------- saved routes ----------
+$('bSave').onclick = () => { $('sName').value = defaultName(); openDlg('dSave'); };
+$('sCancel').onclick = () => closeDlg('dSave');
+$('sOk').onclick = () => {
+  const list = store.get('saved', []);
+  const name = $('sName').value.trim() || defaultName();
+  list.unshift({id:Date.now(), name, pts, mode, opts:{...opts}, km: route ? +(route.dist/1000).toFixed(1) : 0, saved: new Date().toLocaleDateString('sv-SE')});
+  store.set('saved', list.slice(0,100)); closeDlg('dSave'); toast('Sparad');
+};
+function renderSaved(){
+  const list = store.get('saved', []);
+  $('saved').innerHTML = list.length ? list.map((r,i)=>`<div class="it"><div><b>${esc(r.name)}</b><small>${esc(r.km)} km · ${esc(MODES[r.mode]?.label||'')} · ${esc(r.saved)}</small></div>
+    <button class="chip" data-a="open" data-i="${i}">Öppna</button><button class="ib" data-a="del" data-i="${i}" aria-label="Ta bort">✕</button></div>`).join('')
+    : '<p class="note">Inga sparade rutter ännu.</p>';
+}
+$('bOpen').onclick = () => { renderSaved(); openDlg('dSaved'); };
+$('sClose').onclick = () => closeDlg('dSaved');
+$('saved').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const list = store.get('saved', []), r = list[+b.dataset.i];
+  if (b.dataset.a === 'del'){
+    if (b.dataset.sure){ list.splice(+b.dataset.i,1); store.set('saved', list); renderSaved(); }
+    else { b.dataset.sure = 1; b.textContent = '?'; b.style.color = '#ff8a7a'; toast('Tryck igen för att ta bort'); }
+    return;
+  }
+  snapshot(); pts = r.pts.map(p=>({...p})); mode = r.mode in MODES ? r.mode : 'curvy'; opts = Object.assign(opts, r.opts||{});
+  for (const [el,k] of Object.entries(optMap)) $(el).checked = opts[k];
+  store.set('mode', mode); store.set('opts', opts); renderMode(); currentName = r.name;
+  closeDlg('dSaved'); changed();
+  if (pts.length) map.fitBounds(L.latLngBounds(pts.map(p=>[p.lat,p.lng])), {padding:[40,40]});
+};
+
+// ---------- settings ----------
+$('bSet').onclick = () => { $('engine').value = settings.engine; $('ghKey').value = settings.key; $('speed').value = settings.speed; openDlg('dSet'); };
+$('setOk').onclick = () => {
+  settings = {engine:$('engine').value, key:$('ghKey').value.trim(), speed:$('speed').value.replace(/\D/g,'')};
+  store.set('settings', settings); closeDlg('dSet'); calc();
+};
+
+// ---------- waypoint list editor ----------
+let pendingIns = null, openIns = -1, dragging = null, noClick = false;
+function openList(){ openIns = -1; renderWL(); openDlg('dList'); }
+$('lst').onclick = openList;
+$('bList').onclick = openList;
+$('lDone').onclick = () => closeDlg('dList');
+$('lUndo').onclick = () => { if (!history.length){ toast('Inget att ångra'); return; } pts = JSON.parse(history.pop()); changed(); };
+$('lRev').onclick = () => { if (pts.length < 2) return; snapshot(); pts.reverse(); changed(); };
+function insRow(i){
+  if (openIns !== i) return `<li class="ins"><button data-ins="${i}">+ Lägg till${i===0?' först':i===pts.length?' sist':' här'}</button></li>`;
+  return `<li class="ins open"><div class="addbox">
+    <input type="text" id="aq" placeholder="Sök adress eller plats" autocomplete="off" enterkeyhint="search">
+    <div id="ares"></div>
+    <div class="row"><button class="chip v" data-map="${i}">Välj på kartan</button><button class="chip" data-cancel="1">Avbryt</button></div>
+  </div></li>`;
+}
+function renderWL(){
+  const n = pts.length;
+  let h = '';
+  if (!n) h = `<li class="ins open"><p class="note">Inga punkter ännu.</p></li>`;
+  pts.forEach((p,i) => {
+    h += insRow(i);
+    h += `<li class="w" data-i="${i}">
+      <button class="h" data-drag="${i}" aria-label="Dra för att flytta">≡</button>
+      <span class="dot" style="background:${colorFor(i,n)}">${labelFor(i,n)}</span>
+      <button class="nm" data-go="${i}">${esc(p.name || (p.lat.toFixed(4)+', '+p.lng.toFixed(4)))}<small>${i===0?'Start':(i===n-1&&n>1?'Mål':'Vägpunkt '+i)}</small></button>
+      <button class="ib" data-a="up" data-i="${i}" aria-label="Flytta upp">↑</button>
+      <button class="ib" data-a="dn" data-i="${i}" aria-label="Flytta ner">↓</button>
+      <button class="ib" data-a="rm" data-i="${i}" aria-label="Ta bort">✕</button></li>`;
+  });
+  h += insRow(n);
+  const sc = $('wl').scrollTop;
+  $('wl').innerHTML = h; $('wl').scrollTop = sc;
+  const aq = $('aq');
+  if (aq){
+    aq.focus();
+    let t;
+    aq.oninput = () => { clearTimeout(t); const v = aq.value.trim(); if (v.length >= 3) t = setTimeout(()=>addSearch(v), 450); };
+    aq.onkeydown = e => { if (e.key === 'Enter'){ clearTimeout(t); addSearch(aq.value.trim()); } };
+  }
+}
+async function addSearch(v){
+  if (!v) return;
+  const c = map.getCenter();
+  try{
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=sv&q=${encodeURIComponent(v)}&viewbox=${c.lng-3},${c.lat+2},${c.lng+3},${c.lat-2}`);
+    const j = await r.json();
+    const box = $('ares'); if (!box) return;
+    box.innerHTML = j.length ? j.map((x,k)=>{ const parts=(x.display_name||'').split(','); return `<button class="ar" data-k="${k}"><b>${esc(parts[0])}</b><small>${esc(parts.slice(1,4).join(','))}</small></button>`; }).join('') : '<p class="note">Inga träffar</p>';
+    box.onclick = e => {
+      const b = e.target.closest('button[data-k]'); if (!b) return;
+      const x = j[+b.dataset.k], at = openIns;
+      openIns = -1;
+      addPoint({lat:+x.lat, lng:+x.lon, name:(x.display_name||'').split(',').slice(0,2).join(',')}, at);
+      toast('Punkt tillagd');
+    };
+  }catch(e){ toast('Sökningen misslyckades'); }
+}
+$('wl').onclick = e => {
+  const b = e.target.closest('button'); if (!b || dragging || noClick) return;
+  if (b.dataset.ins != null){ openIns = +b.dataset.ins; renderWL(); return; }
+  if (b.dataset.cancel){ openIns = -1; renderWL(); return; }
+  if (b.dataset.map != null){ pendingIns = +b.dataset.map; openIns = -1; closeDlg('dList'); toast('Tryck på kartan där punkten ska ligga', 3500); return; }
+  if (b.dataset.go != null){ const p = pts[+b.dataset.go]; closeDlg('dList'); map.setView([p.lat,p.lng], Math.max(map.getZoom(), 13)); return; }
+  const i = +b.dataset.i;
+  if (b.dataset.a === 'up') movePoint(i,-1);
+  else if (b.dataset.a === 'dn') movePoint(i,1);
+  else if (b.dataset.a === 'rm') removePoint(i);
+};
+// drag to reorder
+$('wl').addEventListener('pointerdown', e => {
+  const hdl = e.target.closest('[data-drag]'); if (!hdl) return;
+  e.preventDefault();
+  const li = hdl.closest('li.w'), from = +li.dataset.i;
+  const rows = [...$('wl').querySelectorAll('li.w')];
+  const mids = rows.map(r => { const b = r.getBoundingClientRect(); return b.top + b.height/2; });
+  dragging = {li, from, to:from, y0:e.clientY, rows, mids, h: li.getBoundingClientRect().height};
+  li.classList.add('drag');
+  hdl.setPointerCapture(e.pointerId);
+});
+$('wl').addEventListener('pointermove', e => {
+  if (!dragging) return;
+  const d = dragging, dy = e.clientY - d.y0;
+  d.li.style.transform = `translateY(${dy}px)`;
+  const y = d.mids[d.from] + dy;
+  let to = d.from;
+  d.mids.forEach((m,k) => { if (k < d.from && y < m) to = Math.min(to, k); if (k > d.from && y > m) to = Math.max(to, k); });
+  d.to = to;
+  d.rows.forEach((r,k) => {
+    if (k === d.from) return;
+    let shift = 0;
+    if (d.from < to && k > d.from && k <= to) shift = -d.h;
+    if (d.from > to && k < d.from && k >= to) shift = d.h;
+    r.style.transform = shift ? `translateY(${shift}px)` : '';
+    r.style.transition = 'transform .12s';
+  });
+  // autoscroll near edges
+  const wl = $('wl').getBoundingClientRect();
+  if (e.clientY < wl.top + 40) $('wl').scrollTop -= 8; else if (e.clientY > wl.bottom - 40) $('wl').scrollTop += 8;
+});
+function endDrag(){
+  if (!dragging) return;
+  const {from, to} = dragging;
+  dragging.rows.forEach(r => { r.style.transform = ''; r.style.transition = ''; });
+  dragging.li.classList.remove('drag');
+  dragging = null; noClick = true; setTimeout(() => { noClick = false; }, 50);
+  if (to !== from){ snapshot(); const [p] = pts.splice(from,1); pts.splice(to,0,p); changed(); }
+  else renderWL();
+}
+$('wl').addEventListener('pointerup', endDrag);
+$('wl').addEventListener('pointercancel', endDrag);
+
+// ---------- boot ----------
+renderMode(); renderMarkers(); renderList(); showSum();
+pts.forEach(queueName);
+if (pts.length >= 2){ calc(); }
+}
+</script>
+</body>
+</html>
