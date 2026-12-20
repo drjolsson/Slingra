@@ -117,6 +117,24 @@ button{cursor:pointer}
 .addbox .row{flex-wrap:wrap}
 #ptsHead{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
 #ptsHead b{font-size:14px;color:var(--mute);font-weight:600}
+/* round trip */
+.btns.b3{grid-template-columns:repeat(3,minmax(0,1fr))}
+#dRound .lbl{display:flex;justify-content:space-between;align-items:baseline;margin:14px 0 6px;font-size:14px;color:var(--mute)}
+#dRound .lbl b{font:700 26px/1 "Barlow Condensed",sans-serif;color:var(--ink)}
+#rStart{display:flex;align-items:center;gap:10px;background:#1c2024;border-radius:12px;padding:10px 12px;min-height:52px}
+#rStart .dot{width:26px;height:26px;border-radius:50%;background:var(--ok);color:#fff;display:grid;place-items:center;font:700 13px "Barlow Condensed",sans-serif;flex:none}
+#rStart span{flex:1;font-size:15px}
+#rStartActs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+#rLen{width:100%;accent-color:var(--acc);height:36px}
+.scale{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:-4px}
+#rDir{display:grid;grid-template-columns:repeat(3,56px);grid-template-rows:repeat(3,56px);gap:6px;justify-content:center;margin:4px 0 4px}
+#rDir button{border-radius:12px;border:1px solid var(--line);background:#2c3238;font:700 17px "Barlow Condensed",sans-serif}
+#rDir button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1a1a1a}
+#rDir button.c{font:600 12px Barlow,sans-serif}
+#rRes{max-height:220px;overflow-y:auto}
+#rRes .ar{display:block;width:100%;padding:8px 4px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;font-size:15px}
+#rRes .ar small{display:block;color:var(--mute);font-size:12px}
+#rQ{width:100%;height:44px;border-radius:10px;border:1px solid var(--line);background:#1c2024;padding:0 12px;font-size:16px;margin-top:8px}
 /* map markers */
 .wp{width:30px;height:30px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 6px #0008;display:grid;place-items:center;font:700 14px "Barlow Condensed",sans-serif;color:#fff}
 .leaflet-container{font-family:Barlow,sans-serif}
@@ -160,9 +178,10 @@ button{cursor:pointer}
         <button data-m="curvy" aria-pressed="true">Kurvigt</button>
         <button data-m="xcurvy" aria-pressed="false">Extra kurvigt</button>
       </div>
-      <div class="btns">
-        <button class="btn pri" id="bGpx" disabled>Exportera GPX</button>
-        <button class="btn" id="bSave" disabled>Spara rutt</button>
+      <div class="btns b3">
+        <button class="btn" id="bRound">⟳ Rundtur</button>
+        <button class="btn pri" id="bGpx" disabled>Exportera</button>
+        <button class="btn" id="bSave" disabled>Spara</button>
       </div>
       <div id="ptsHead"><b id="ptsCount">Vägpunkter</b><button class="chip" id="bList">Redigera lista</button></div>
       <ol id="pts"></ol>
@@ -170,9 +189,10 @@ button{cursor:pointer}
       <div class="opts">
         <label><input type="checkbox" id="oMw" checked> Undvik motorväg</label>
         <label><input type="checkbox" id="oUnp" checked> Undvik grus</label>
-        <label><input type="checkbox" id="oRound"> Rundtur</label>
+        <label><input type="checkbox" id="oRound"> Tillbaka till start</label>
       </div>
       <div class="more">
+        <button class="chip v" id="bRoundNext" hidden>Nytt rundturförslag</button>
         <button class="chip" id="bOpen">Mina rutter</button>
         <button class="chip" id="bRev" disabled>Vänd riktning</button>
         <button class="chip" id="bImp">Importera GPX</button>
@@ -210,6 +230,30 @@ button{cursor:pointer}
   <p class="note" style="margin:0 0 8px">Dra i ≡ för att byta ordning. Tryck på + för att lägga till en punkt på just det stället.</p>
   <ol id="wl"></ol>
   <div class="btns"><button class="btn" id="lRev">Vänd riktning</button><button class="btn pri" id="lDone">Klar</button></div>
+</div></div>
+
+<!-- round trip -->
+<div class="dlg" id="dRound"><div class="card">
+  <h2>Rundtur</h2>
+  <div class="lbl">Start</div>
+  <div id="rStart"><span class="dot">S</span><span id="rStartName">Ingen start vald</span></div>
+  <div id="rStartActs">
+    <button class="chip s" id="rMe">◎ Min position</button>
+    <button class="chip" id="rPick">Välj på kartan</button>
+    <button class="chip" id="rFind">Sök adress</button>
+  </div>
+  <div id="rSearch" hidden><input id="rQ" type="text" placeholder="Sök adress eller plats" autocomplete="off" enterkeyhint="search"><div id="rRes"></div></div>
+  <div class="lbl">Längd <b id="rLenV">15 mil</b></div>
+  <input type="range" id="rLen" min="3" max="60" step="1" value="15" aria-label="Längd i mil">
+  <div class="scale"><span>3 mil</span><span>30</span><span>60 mil</span></div>
+  <div class="lbl">Riktning ut från start</div>
+  <div id="rDir" role="group" aria-label="Väderstreck">
+    <button data-d="315">NV</button><button data-d="0">N</button><button data-d="45">NO</button>
+    <button data-d="270">V</button><button data-d="-1" class="c">Valfri</button><button data-d="90">O</button>
+    <button data-d="225">SV</button><button data-d="180">S</button><button data-d="135">SO</button>
+  </div>
+  <p class="note">Rundturen följer vald kurvighet och undviker motorväg och grus om det är ibockat. Slingra provar flera varianter och väljer den som håller längden och kör samma väg så lite som möjligt.</p>
+  <div class="btns"><button class="btn" id="rCancel">Avbryt</button><button class="btn pri" id="rGo">Skapa rundtur</button></div>
 </div></div>
 
 <!-- send to garmin -->
@@ -266,10 +310,11 @@ button{cursor:pointer}
     <li><b>3</b><span><strong>Forma rutten</strong>Varje nytt tryck blir en vägpunkt där den passar bäst. Dra punkterna för att flytta dem, tryck på en punkt för att ta bort den.</span></li>
     <li><b>4</b><span><strong>Ordna i listan</strong>Listknappen ☰ till höger öppnar alla vägpunkter. Dra i ≡ för att byta ordning, tryck på + för att lägga till en punkt på exakt rätt ställe.</span></li>
     <li><b>5</b><span><strong>Till Garmin</strong>Exportera GPX. "Spår + vägpunkter" följer din linje exakt. "Skicka till Garmin" sparar filen och visar hur du öppnar den i Garmin-appen.</span></li>
+    <li><b>⟳</b><span><strong>Rundtur</strong>Tryck på Rundtur, välj start, längd i mil och åt vilket håll du vill köra ut. Slingra föreslår en slinga som undviker att köra samma väg två gånger. Gillar du den inte – tryck "Nytt rundturförslag".</span></li>
     <li><b>6</b><span><strong>Spara favoriter</strong>Spara rutt lägger den under Mina rutter på den här telefonen. Ångra-pilen tar tillbaka senaste ändringen.</span></li>
   </ol>
   <p class="note">Tips: lägg vägpunkter mitt på en väg, inte i korsningar – då blir både rutten och Garmin-navigeringen lugnare.</p>
-  <p class="note">Kartdata © OpenStreetMap-bidragsgivare · Rutter: BRouter · Sök: Nominatim · Version 1.4 (20 dec 2026)</p>
+  <p class="note">Kartdata © OpenStreetMap-bidragsgivare · Rutter: BRouter · Sök: Nominatim · Version 1.5 (20 dec 2026)</p>
   <div class="btns"><button class="btn pri" id="aOk" style="grid-column:1/-1">Kör!</button></div>
 </div></div>
 
@@ -542,8 +587,9 @@ function toast(t, ms=2200){ const el=$('toast'); el.textContent=t; el.style.disp
 function setStatus(t, err){ const s=$('status'); s.textContent=t; s.classList.toggle('err', !!err); }
 function hav(a, b){ const R=6371000, r=Math.PI/180, dLat=(b.lat-a.lat)*r, dLng=(b.lng-a.lng)*r; const x=Math.sin(dLat/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLng/2)**2; return 2*R*Math.asin(Math.sqrt(x)); }
 function snapshot(){ history.push(JSON.stringify(pts)); if (history.length>50) history.shift(); }
-function colorFor(i, n){ return i===0 ? 'var(--ok)' : (i===n-1 && n>1 ? 'var(--acc)' : 'var(--via)'); }
-function labelFor(i, n){ return i===0 ? 'S' : (i===n-1 && n>1 ? 'M' : String(i)); }
+function isEnd(i, n){ return i===n-1 && n>1 && !opts.round; }
+function colorFor(i, n){ return i===0 ? 'var(--ok)' : (isEnd(i,n) ? 'var(--acc)' : 'var(--via)'); }
+function labelFor(i, n){ return i===0 ? 'S' : (isEnd(i,n) ? 'M' : String(i)); }
 function fmtTime(s){ const h=Math.floor(s/3600), m=Math.round((s%3600)/60); return h+':'+String(m).padStart(2,'0'); }
 
 // ---------- reverse geocode names ----------
@@ -589,6 +635,7 @@ function movePoint(i, d){ const j=i+d; if (j<0||j>=pts.length) return; snapshot(
 
 map.on('click', e => {
   if ($('res').style.display === 'block'){ hideRes(); return; }
+  if (pendingRoundStart){ pendingRoundStart = false; setRoundStart({lat:+e.latlng.lat.toFixed(6), lng:+e.latlng.lng.toFixed(6), name:''}); openDlg('dRound'); return; }
   if (pendingIns != null){ const i = pendingIns; pendingIns = null; addPoint(e.latlng, i); openList(); return; }
   addPoint(e.latlng, pts.length===0 ? 'start' : (pts.length===1 ? 'end' : 'via'));
 });
@@ -606,7 +653,7 @@ function renderMarkers(){
       div.innerHTML = `<b>${esc(p.name || 'Punkt '+labelFor(i,n))}</b>`;
       const mk = (t, fn) => { const b=document.createElement('button'); b.className='chip'; b.textContent=t; b.onclick=()=>{ map.closePopup(); fn(); }; div.appendChild(b); };
       if (i!==0) mk('Gör till start', ()=>{ snapshot(); pts.splice(i,1); pts.unshift(p); changed(); });
-      if (i!==n-1) mk('Gör till mål', ()=>{ snapshot(); pts.splice(i,1); pts.push(p); changed(); });
+      if (!isEnd(i,n)) mk('Gör till mål', ()=>{ snapshot(); pts.splice(i,1); pts.push(p); changed(); });
       mk('Ta bort', ()=>removePoint(i));
       L.popup({closeButton:false, offset:[0,-10]}).setLatLng([p.lat,p.lng]).setContent(div).openOn(map);
     });
@@ -617,7 +664,7 @@ function renderList(){
   const n = pts.length;
   $('pts').innerHTML = pts.map((p,i)=>`<li>
     <span class="dot" style="background:${colorFor(i,n)}">${labelFor(i,n)}</span>
-    <span class="nm">${esc(p.name || (p.lat.toFixed(4)+', '+p.lng.toFixed(4)))}<small>${i===0?'Start':(i===n-1&&n>1?'Mål':'Vägpunkt')}</small></span>
+    <span class="nm">${esc(p.name || (p.lat.toFixed(4)+', '+p.lng.toFixed(4)))}<small>${i===0?'Start':(isEnd(i,n)?'Mål':'Vägpunkt')}</small></span>
     <button class="ib" data-a="up" data-i="${i}" aria-label="Flytta upp">↑</button>
     <button class="ib" data-a="dn" data-i="${i}" aria-label="Flytta ner">↓</button>
     <button class="ib" data-a="rm" data-i="${i}" aria-label="Ta bort">✕</button></li>`).join('');
@@ -638,7 +685,7 @@ $('pts').onclick = e => {
 
 function persist(){ store.set('cur', pts); }
 let tmr;
-function changed(){ persist(); renderMarkers(); renderList(); clearTimeout(tmr); tmr = setTimeout(calc, 250); }
+function changed(){ if (!opts.round) $('bRoundNext').hidden = true; persist(); renderMarkers(); renderList(); clearTimeout(tmr); tmr = setTimeout(calc, 250); }
 
 // ---------- routing ----------
 function routePoints(){ const r = pts.slice(); if (opts.round && r.length >= 2) r.push(r[0]); else if (opts.round && r.length===1) return []; return r; }
@@ -716,7 +763,7 @@ function showSum(){
 function renderMode(){ document.querySelectorAll('#mode button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.m===mode)); }
 $('mode').onclick = e => { const b=e.target.closest('button'); if(!b) return; mode=b.dataset.m; store.set('mode',mode); renderMode(); calc(); };
 const optMap = {oMw:'mw', oUnp:'unp', oRound:'round'};
-for (const [el,k] of Object.entries(optMap)){ $(el).checked = opts[k]; $(el).onchange = () => { opts[k] = $(el).checked; store.set('opts', opts); calc(); }; }
+for (const [el,k] of Object.entries(optMap)){ $(el).checked = opts[k]; $(el).onchange = () => { opts[k] = $(el).checked; store.set('opts', opts); renderMarkers(); renderList(); calc(); }; }
 
 // ---------- search ----------
 let sT, sAbort;
@@ -935,7 +982,7 @@ function renderWL(){
     h += `<li class="w" data-i="${i}">
       <button class="h" data-drag="${i}" aria-label="Dra för att flytta">≡</button>
       <span class="dot" style="background:${colorFor(i,n)}">${labelFor(i,n)}</span>
-      <button class="nm" data-go="${i}">${esc(p.name || (p.lat.toFixed(4)+', '+p.lng.toFixed(4)))}<small>${i===0?'Start':(i===n-1&&n>1?'Mål':'Vägpunkt '+i)}</small></button>
+      <button class="nm" data-go="${i}">${esc(p.name || (p.lat.toFixed(4)+', '+p.lng.toFixed(4)))}<small>${i===0?'Start':(isEnd(i,n)?'Mål':'Vägpunkt '+i)}</small></button>
       <button class="ib" data-a="up" data-i="${i}" aria-label="Flytta upp">↑</button>
       <button class="ib" data-a="dn" data-i="${i}" aria-label="Flytta ner">↓</button>
       <button class="ib" data-a="rm" data-i="${i}" aria-label="Ta bort">✕</button></li>`;
@@ -1021,6 +1068,140 @@ function endDrag(){
 }
 $('wl').addEventListener('pointerup', endDrag);
 $('wl').addEventListener('pointercancel', endDrag);
+
+// ---------- round trip ----------
+let pendingRoundStart = false;
+let rt = Object.assign({mil:15, dir:-1, start:null, seed:0}, store.get('round', {}));
+function saveRt(){ store.set('round', rt); }
+const DIRN = {0:'norr','45':'nordost','90':'öster','135':'sydost','180':'söder','225':'sydväst','270':'väster','315':'nordväst'};
+function setRoundStart(p){ rt.start = p; saveRt(); renderRound(); if (!p.name) nameFor(p).then(n => { if (n && rt.start === p){ p.name = n; saveRt(); renderRound(); } }); }
+async function nameFor(p){
+  try{ const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&accept-language=sv&lat=${p.lat}&lon=${p.lng}`); const j = await r.json(); const a = j.address||{};
+    return [a.road || a.hamlet || a.village, a.village || a.town || a.city || a.municipality].filter((v,i,arr)=>v && arr.indexOf(v)===i).join(', '); }catch(e){ return ''; }
+}
+function renderRound(){
+  $('rStartName').textContent = rt.start ? (rt.start.name || (rt.start.lat.toFixed(4)+', '+rt.start.lng.toFixed(4))) : 'Ingen start vald – välj nedan';
+  $('rLen').value = rt.mil; $('rLenV').textContent = rt.mil + ' mil';
+  document.querySelectorAll('#rDir button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.d === rt.dir));
+  $('rGo').disabled = !rt.start;
+}
+$('bRound').onclick = () => {
+  if (pts.length && (!rt.start || hav(rt.start, pts[0]) > 50)) rt.start = {...pts[0]};
+  $('rSearch').hidden = true; renderRound(); openDlg('dRound');
+};
+$('rCancel').onclick = () => closeDlg('dRound');
+$('rLen').oninput = () => { rt.mil = +$('rLen').value; $('rLenV').textContent = rt.mil + ' mil'; saveRt(); };
+$('rDir').onclick = e => { const b = e.target.closest('button'); if (!b) return; rt.dir = +b.dataset.d; saveRt(); renderRound(); };
+$('rPick').onclick = () => { pendingRoundStart = true; closeDlg('dRound'); toast('Tryck på kartan där rundturen ska starta', 3500); };
+$('rMe').onclick = () => {
+  if (!navigator.geolocation){ toast('Position stöds inte här'); return; }
+  $('rStartName').textContent = 'Hämtar position …';
+  navigator.geolocation.getCurrentPosition(pos => {
+    setRoundStart({lat:+pos.coords.latitude.toFixed(6), lng:+pos.coords.longitude.toFixed(6), name:''});
+    map.setView([pos.coords.latitude, pos.coords.longitude], 10);
+  }, () => { toast('Kunde inte hämta position'); renderRound(); }, {enableHighAccuracy:true, timeout:10000});
+};
+$('rFind').onclick = () => { $('rSearch').hidden = false; $('rQ').focus(); };
+let rqT;
+$('rQ').oninput = () => { clearTimeout(rqT); const v = $('rQ').value.trim(); if (v.length >= 3) rqT = setTimeout(()=>rSearch(v), 450); };
+$('rQ').onkeydown = e => { if (e.key === 'Enter'){ clearTimeout(rqT); rSearch($('rQ').value.trim()); } };
+async function rSearch(v){
+  if (!v) return; const c = map.getCenter();
+  try{
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=sv&q=${encodeURIComponent(v)}&viewbox=${c.lng-3},${c.lat+2},${c.lng+3},${c.lat-2}`);
+    const j = await r.json();
+    $('rRes').innerHTML = j.length ? j.map((x,k)=>{ const ps=(x.display_name||'').split(','); return `<button class="ar" data-k="${k}"><b>${esc(ps[0])}</b><small>${esc(ps.slice(1,4).join(','))}</small></button>`; }).join('') : '<p class="note">Inga träffar</p>';
+    $('rRes').onclick = e => { const b = e.target.closest('button[data-k]'); if (!b) return; const x = j[+b.dataset.k];
+      setRoundStart({lat:+(+x.lat).toFixed(6), lng:+(+x.lon).toFixed(6), name:(x.display_name||'').split(',').slice(0,2).join(',')});
+      $('rSearch').hidden = true; $('rQ').value = ''; $('rRes').innerHTML = ''; };
+  }catch(e){ toast('Sökningen misslyckades'); }
+}
+
+// geometry helpers
+function offset(p, km, bearingDeg){
+  const R = 6371, d = km/R, b = bearingDeg*Math.PI/180, la = p.lat*Math.PI/180, lo = p.lng*Math.PI/180;
+  const la2 = Math.asin(Math.sin(la)*Math.cos(d) + Math.cos(la)*Math.sin(d)*Math.cos(b));
+  const lo2 = lo + Math.atan2(Math.sin(b)*Math.sin(d)*Math.cos(la), Math.cos(d) - Math.sin(la)*Math.sin(la2));
+  return {lat:+(la2*180/Math.PI).toFixed(6), lng:+(lo2*180/Math.PI).toFixed(6)};
+}
+function rand(seed){ let t = seed*9301 + 49297; return () => { t = (t*9301 + 49297) % 233280; return t/233280; }; }
+// share of the route that runs on road already used earlier in the loop
+function overlapShare(coords){
+  const seen = new Map(); let used = 0, total = 0, acc = 0, idx = 0;
+  for (let i=1; i<coords.length; i++){
+    const a = coords[i-1], b = coords[i];
+    const d = hav({lat:a[0],lng:a[1]}, {lat:b[0],lng:b[1]}); acc += d;
+    if (acc < 60) continue;
+    acc = 0; idx++; total++;
+    const key = Math.round(b[0]*1800) + ':' + Math.round(b[1]*900);   // ~60 m cells
+    const prev = seen.get(key);
+    if (prev != null && idx - prev > 30) used++;
+    else if (prev == null) seen.set(key, idx);
+  }
+  return total ? used/total : 0;
+}
+function loopPoints(start, km, dirDeg, r){
+  const roadFactor = mode === 'fast' ? 1.25 : mode === 'curvy' ? 1.35 : 1.45;
+  const radius = km / (2*Math.PI*roadFactor) * r.scale;
+  const centre = offset(start, radius, dirDeg);
+  const n = Math.max(4, Math.min(7, Math.round(km/60) + 3));
+  const back = (dirDeg + 180) % 360;              // bearing from centre to start
+  const gap = 360/(n+1);
+  const sign = r.cw ? 1 : -1;
+  const out = [];
+  for (let k=1; k<=n; k++){
+    const ang = back + sign*(k*gap + (r.rnd()-0.5)*gap*0.35);
+    const rad = radius*(0.85 + r.rnd()*0.3);
+    out.push(offset(centre, rad, ang));
+  }
+  return out;
+}
+function routeFn(points){ return settings.engine === 'kurviger' ? graphhopper(points) : brouter(points); }
+
+let roundBusy = false;
+async function makeRound(){
+  if (roundBusy || !rt.start) return;
+  roundBusy = true; closeDlg('dRound');
+  const target = rt.mil * 10, start = {lat:rt.start.lat, lng:rt.start.lng};
+  rt.seed = (rt.seed + 1) % 100000; saveRt();
+  const rnd = rand(rt.seed + 7);
+  let dir = rt.dir >= 0 ? rt.dir : Math.floor(rnd()*8)*45;
+  const cw = rt.seed % 2 === 0;
+  let best = null, scale = 1, tries = 0;
+  const MAX = 5;
+  map.setView([start.lat, start.lng], Math.max(7, Math.min(11, Math.round(12 - Math.log2(target/15)))));
+  while (tries < MAX){
+    tries++;
+    setStatus(`Letar rundtur … försök ${tries} av ${MAX}`);
+    const via = loopPoints(start, target, dir, {scale, cw, rnd});
+    let r;
+    try { r = await routeFn([start, ...via, start]); }
+    catch(e){ scale *= 0.85; dir = (dir + (rnd() < 0.5 ? 15 : -15) + 360) % 360; continue; }
+    const km = r.dist/1000, ov = overlapShare(r.coords);
+    const score = Math.abs(km - target)/target + ov*1.5;
+    if (!best || score < best.score) best = {r, via, km, ov, score};
+    line.setLatLngs(r.coords.map(c=>[c[0],c[1]])); casing.setLatLngs(line.getLatLngs());
+    if (Math.abs(km - target)/target < 0.1 && ov < 0.08) break;
+    scale = Math.max(0.4, Math.min(2.2, scale * Math.pow(target/km, 0.9)));
+    if (ov >= 0.12 && Math.abs(km - target)/target < 0.15) dir = (dir + (rnd() < 0.5 ? 20 : -20) + 360) % 360;
+  }
+  roundBusy = false;
+  if (!best){ setStatus('Hittade ingen rundtur här – prova en annan start eller riktning.', true); calc(); return; }
+  snapshot();
+  pts = [{...rt.start}, ...best.via.map(p => ({...p, name:''}))];
+  pts.slice(1).forEach(queueName);
+  opts.round = true; $('oRound').checked = true; store.set('opts', opts);
+  currentName = `Rundtur ${rt.start.name ? 'från ' + rt.start.name.split(',')[0] : ''} – ${rt.mil} mil`.replace('  ',' ');
+  route = best.r; persist(); renderMarkers(); renderList();
+  line.setLatLngs(route.coords.map(c=>[c[0],c[1]])); casing.setLatLngs(line.getLatLngs());
+  map.fitBounds(line.getBounds(), {padding:[30,30]});
+  showSum();
+  const same = Math.round(best.ov*100);
+  setStatus(`Rundtur ${Math.round(best.km/10)} mil (mål ${rt.mil}) · ${same <= 2 ? 'ingen väg körs två gånger' : 'ca ' + same + ' % samma väg'} · ${MODES[mode].label}`);
+  $('bRoundNext').hidden = false;
+}
+$('rGo').onclick = makeRound;
+$('bRoundNext').onclick = makeRound;
 
 // ---------- about / install ----------
 $('me2').onclick = () => openDlg('dAbout');
