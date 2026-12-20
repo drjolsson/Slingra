@@ -213,9 +213,10 @@ button{cursor:pointer}
   <select id="eFmt">
     <option value="trk">Spår + vägpunkter (rekommenderas, följer exakt)</option>
     <option value="rte">Rutt med formningspunkter (Garmin räknar om)</option>
+    <option value="wps">Bara mina vägpunkter (navigatorn räknar rutten)</option>
     <option value="both">Båda i samma fil</option>
   </select>
-  <p class="note">Spår följer exakt den linje du planerat. En rutt med formningspunkter (en punkt var ~3 km) låter Garmin räkna om men håller sig nära din linje. Välj "Båda" om du vill välja i enheten.</p>
+  <p class="note">"Bara mina vägpunkter" skickar enbart start, dina punkter och mål – navigatorn väljer själv vägen mellan dem. Spår följer exakt den linje du planerat. En rutt med formningspunkter (en punkt var ~3 km) låter Garmin räkna om men håller sig nära din linje. Välj "Båda" om du vill välja i enheten.</p>
   <div class="btns">
     <button class="btn" id="eCancel">Avbryt</button>
     <button class="btn" id="eShare">Skicka till Garmin</button>
@@ -316,7 +317,7 @@ button{cursor:pointer}
     <li><b>6</b><span><strong>Spara favoriter</strong>Spara rutt lägger den under Mina rutter på den här telefonen. Ångra-pilen tar tillbaka senaste ändringen.</span></li>
   </ol>
   <p class="note">Tips: lägg vägpunkter mitt på en väg, inte i korsningar – då blir både rutten och Garmin-navigeringen lugnare.</p>
-  <p class="note">Kartdata © OpenStreetMap-bidragsgivare · Rutter: BRouter · Sök: Nominatim · Version 1.7 (20 dec 2026)</p>
+  <p class="note">Kartdata © OpenStreetMap-bidragsgivare · Rutter: BRouter · Sök: Nominatim · Version 1.8 (20 dec 2026)</p>
   <div class="btns"><button class="btn pri" id="aOk" style="grid-column:1/-1">Kör!</button></div>
 </div></div>
 
@@ -843,6 +844,11 @@ function buildGpx(name, fmt){
   const wName = (p,i) => p.name || (i===0 ? 'Start' : i===n-1 ? 'Mål' : 'Punkt '+i);
   const pt = (c, tag, inner='') => `<${tag} lat="${c[0].toFixed(6)}" lon="${c[1].toFixed(6)}">${c[2]!=null && !isNaN(c[2]) ? `<ele>${(+c[2]).toFixed(1)}</ele>` : ''}${inner}</${tag}>`;
   let g = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Slingra" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">\n<metadata><name>${xesc(name)}</name><time>${now}</time></metadata>\n`;
+  if (fmt === 'wps'){
+    g += `<rte><name>${xesc(name)}</name>\n`;
+    routePoints().forEach((p,i) => { g += pt([p.lat,p.lng,null], 'rtept', `<name>${xesc(wName(p, i >= n ? 0 : i))}</name>`) + '\n'; });
+    return g + '</rte>\n</gpx>\n';
+  }
   if (fmt !== 'rte') pts.forEach((p,i) => { g += pt([p.lat,p.lng], 'wpt', `<name>${xesc(wName(p,i))}</name>`) + '\n'; });
   if (fmt !== 'trk'){
     // route: user's points as via points + shaping points every ~3 km, in order along the track
