@@ -252,7 +252,7 @@ button{cursor:pointer}
     <button data-d="270">V</button><button data-d="-1" class="c">Valfri</button><button data-d="90">O</button>
     <button data-d="225">SV</button><button data-d="180">S</button><button data-d="135">SO</button>
   </div>
-  <p class="note">Rundturen följer vald kurvighet och undviker motorväg och grus om det är ibockat. Slingra provar flera varianter och väljer den som håller längden och kör samma väg så lite som möjligt.</p>
+  <p class="note">Rundturen följer vald kurvighet och undviker motorväg och grus om det är ibockat. Slingra provar flera varianter, rätar ut återvändsvägar och väljer den som håller längden och kör samma väg så lite som möjligt.</p>
   <div class="btns"><button class="btn" id="rCancel">Avbryt</button><button class="btn pri" id="rGo">Skapa rundtur</button></div>
 </div></div>
 
@@ -296,7 +296,7 @@ button{cursor:pointer}
   <input type="password" id="ghKey" autocomplete="off" placeholder="Bara för Kurviger-motorn">
   <label class="f" for="speed">Snitthastighet för tidsberäkning (km/h)</label>
   <input type="text" id="speed" inputmode="numeric" value="">
-  <p class="note">Lämna tomt för att använda ruttmotorns egen tid.</p>
+  <p class="note">Lämna tomt för standard: 80 km/h (Snabbast), 65 (Kurvigt), 58 (Extra kurvigt).</p>
   <div class="btns"><button class="btn pri" id="setOk" style="grid-column:1/-1">Klar</button></div>
   <p class="note">Kartdata © OpenStreetMap-bidragsgivare. Rutter: BRouter (brouter.de) eller Kurviger. Sök: Nominatim.</p>
 </div></div>
@@ -314,7 +314,7 @@ button{cursor:pointer}
     <li><b>6</b><span><strong>Spara favoriter</strong>Spara rutt lägger den under Mina rutter på den här telefonen. Ångra-pilen tar tillbaka senaste ändringen.</span></li>
   </ol>
   <p class="note">Tips: lägg vägpunkter mitt på en väg, inte i korsningar – då blir både rutten och Garmin-navigeringen lugnare.</p>
-  <p class="note">Kartdata © OpenStreetMap-bidragsgivare · Rutter: BRouter · Sök: Nominatim · Version 1.5 (20 dec 2026)</p>
+  <p class="note">Kartdata © OpenStreetMap-bidragsgivare · Rutter: BRouter · Sök: Nominatim · Version 1.6 (20 dec 2026)</p>
   <div class="btns"><button class="btn pri" id="aOk" style="grid-column:1/-1">Kör!</button></div>
 </div></div>
 
@@ -753,7 +753,8 @@ async function calc(){
 }
 function showSum(){
   const d = route ? route.dist/1000 : 0;
-  const t = route ? (settings.speed && +settings.speed>0 ? d/(+settings.speed)*3600 : route.time) : 0;
+  const avg = settings.speed && +settings.speed>0 ? +settings.speed : ({fast:80, curvy:65, xcurvy:58})[mode];
+  const t = route ? d/avg*3600 : 0;
   $('dist').innerHTML = `${d < 100 ? d.toFixed(1).replace('.',',') : Math.round(d)}<small>km</small>`;
   $('time').innerHTML = `${fmtTime(t)}<small>h</small>`;
   $('asc').innerHTML = `${Math.round(route ? route.asc : 0)}<small>m ↑</small>`;
@@ -1135,7 +1136,7 @@ function overlapShare(coords){
     acc = 0; idx++; total++;
     const key = Math.round(b[0]*1800) + ':' + Math.round(b[1]*900);   // ~60 m cells
     const prev = seen.get(key);
-    if (prev != null && idx - prev > 30) used++;
+    if (prev != null && idx - prev > 8) used++;
     else if (prev == null) seen.set(key, idx);
   }
   return total ? used/total : 0;
@@ -1144,7 +1145,7 @@ function loopPoints(start, km, dirDeg, r){
   const roadFactor = mode === 'fast' ? 1.25 : mode === 'curvy' ? 1.35 : 1.45;
   const radius = km / (2*Math.PI*roadFactor) * r.scale;
   const centre = offset(start, radius, dirDeg);
-  const n = Math.max(4, Math.min(7, Math.round(km/60) + 3));
+  const n = km < 150 ? 3 : km < 300 ? 4 : 5;
   const back = (dirDeg + 180) % 360;              // bearing from centre to start
   const gap = 360/(n+1);
   const sign = r.cw ? 1 : -1;
@@ -1155,6 +1156,25 @@ function loopPoints(start, km, dirDeg, r){
     out.push(offset(centre, rad, ang));
   }
   return out;
+}
+// find dead-end detours ("spikes") at via points; return the junction where the spike starts
+function cumDist(coords){ const c=[0]; for (let i=1;i<coords.length;i++) c.push(c[i-1]+hav({lat:coords[i-1][0],lng:coords[i-1][1]},{lat:coords[i][0],lng:coords[i][1]})); return c; }
+function fixSpurs(coords, vias){
+  const cd = cumDist(coords); let changed = false;
+  const out = vias.map(p => {
+    let k = 0, bd = Infinity;
+    coords.forEach((c,i)=>{ const d=(c[0]-p.lat)**2+((c[1]-p.lng)*0.5)**2; if (d<bd){bd=d;k=i;} });
+    let a = k, b = k, spur = 0, ja = k;
+    for (let d = 150; d <= 15000; d += 100){
+      while (a > 0 && cd[k]-cd[a] < d) a--;
+      while (b < coords.length-1 && cd[b]-cd[k] < d) b++;
+      if (a === 0 || b === coords.length-1) break;
+      if (hav({lat:coords[a][0],lng:coords[a][1]}, {lat:coords[b][0],lng:coords[b][1]}) < 70){ spur = d; ja = a; } else break;
+    }
+    if (spur >= 300){ changed = true; return {lat:+coords[ja][0].toFixed(6), lng:+coords[ja][1].toFixed(6)}; }
+    return p;
+  });
+  return changed ? out : null;
 }
 function routeFn(points){ return settings.engine === 'kurviger' ? graphhopper(points) : brouter(points); }
 
@@ -1168,22 +1188,33 @@ async function makeRound(){
   let dir = rt.dir >= 0 ? rt.dir : Math.floor(rnd()*8)*45;
   const cw = rt.seed % 2 === 0;
   let best = null, scale = 1, tries = 0;
-  const MAX = 5;
+  const MAX = 7;
   map.setView([start.lat, start.lng], Math.max(7, Math.min(11, Math.round(12 - Math.log2(target/15)))));
+  const consider = (r, via) => {
+    const km = r.dist/1000, ov = overlapShare(r.coords);
+    const score = Math.abs(km - target)/target + ov*2;
+    if (!best || score < best.score) best = {r, via, km, ov, score};
+    line.setLatLngs(r.coords.map(c=>[c[0],c[1]])); casing.setLatLngs(line.getLatLngs());
+    return {km, ov};
+  };
   while (tries < MAX){
     tries++;
     setStatus(`Letar rundtur … försök ${tries} av ${MAX}`);
-    const via = loopPoints(start, target, dir, {scale, cw, rnd});
+    let via = loopPoints(start, target, dir, {scale, cw, rnd});
     let r;
     try { r = await routeFn([start, ...via, start]); }
     catch(e){ scale *= 0.85; dir = (dir + (rnd() < 0.5 ? 15 : -15) + 360) % 360; continue; }
-    const km = r.dist/1000, ov = overlapShare(r.coords);
-    const score = Math.abs(km - target)/target + ov*1.5;
-    if (!best || score < best.score) best = {r, via, km, ov, score};
-    line.setLatLngs(r.coords.map(c=>[c[0],c[1]])); casing.setLatLngs(line.getLatLngs());
-    if (Math.abs(km - target)/target < 0.1 && ov < 0.08) break;
+    let {km, ov} = consider(r, via);
+    // remove dead-end spikes by moving each such via point back to its junction
+    const fixed = fixSpurs(r.coords, via);
+    if (fixed && tries < MAX){
+      tries++;
+      setStatus(`Rätar ut slingan … försök ${tries} av ${MAX}`);
+      try { const r2 = await routeFn([start, ...fixed, start]); ({km, ov} = consider(r2, fixed)); via = fixed; } catch(e){}
+    }
+    if (Math.abs(km - target)/target < 0.1 && ov < 0.04) break;
     scale = Math.max(0.4, Math.min(2.2, scale * Math.pow(target/km, 0.9)));
-    if (ov >= 0.12 && Math.abs(km - target)/target < 0.15) dir = (dir + (rnd() < 0.5 ? 20 : -20) + 360) % 360;
+    if (ov >= 0.06) dir = (dir + (rnd() < 0.5 ? 20 : -20) + 360) % 360;
   }
   roundBusy = false;
   if (!best){ setStatus('Hittade ingen rundtur här – prova en annan start eller riktning.', true); calc(); return; }
