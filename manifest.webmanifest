@@ -1,0 +1,17 @@
+{
+  "name": "Jespers MC-ruttare",
+  "short_name": "MC-ruttare",
+  "description": "Planera kurviga MC-rutter och exportera GPX till Garmin.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1c2024",
+  "theme_color": "#1c2024",
+  "lang": "sv",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

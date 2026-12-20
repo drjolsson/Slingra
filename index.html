@@ -2,11 +2,14 @@
 <html lang="sv">
 <head>
 <meta charset="utf-8">
-<title>Slingra – MC-rutter</title>
+<title>Jespers MC-ruttare</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
 <meta name="theme-color" content="#1c2024">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231c2024'/%3E%3Cpath d='M14 50c10 0 6-14 18-14s8-14 18-22' fill='none' stroke='%23ff6a13' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="alternate icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231c2024'/%3E%3Cpath d='M14 50c10 0 6-14 18-14s8-14 18-22' fill='none' stroke='%23ff6a13' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -22,6 +25,13 @@ button{cursor:pointer}
 #top{position:absolute;z-index:1000;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) 10px 0;display:flex;gap:8px;pointer-events:none}
 #top>*{pointer-events:auto}
 #sbox{flex:1;position:relative}
+#me2{width:48px;height:48px;border-radius:50%;border:2px solid var(--acc);padding:0;overflow:hidden;background:var(--panel);box-shadow:0 2px 10px #0006;flex:none}
+#me2 img{width:100%;height:100%;object-fit:cover;display:block}
+#brand{display:flex;align-items:center;gap:10px;padding:0 16px 6px}
+#brand b{font:700 20px/1 "Barlow Condensed",sans-serif;letter-spacing:.2px}
+#brand b span{color:var(--acc)}
+.about{display:flex;gap:14px;align-items:center;margin-bottom:8px}
+.about img{width:84px;height:84px;border-radius:50%;border:3px solid var(--acc);object-fit:cover}
 #q{width:100%;height:48px;border-radius:12px;border:0;background:var(--panel);padding:0 44px 0 14px;font-size:16px;box-shadow:0 2px 10px #0006;outline:none}
 #q:focus{box-shadow:0 0 0 2px var(--acc),0 2px 10px #0006}
 #qx{position:absolute;right:2px;top:2px;width:44px;height:44px;border:0;background:none;color:var(--mute);font-size:22px;display:none}
@@ -115,6 +125,7 @@ button{cursor:pointer}
   <div id="map" aria-label="Karta"></div>
 
   <div id="top">
+    <button id="me2" aria-label="Om appen"><img src="jesper.jpg" alt="Jesper"></button>
     <div id="sbox">
       <input id="q" type="text" placeholder="Sök adress eller plats" autocomplete="off" enterkeyhint="search">
       <button id="qx" aria-label="Rensa sökning">×</button>
@@ -130,6 +141,7 @@ button{cursor:pointer}
 
   <section id="sheet">
     <button id="grab" aria-label="Visa eller dölj panelen"><i></i></button>
+    <div id="brand"><b>Jespers <span>MC-ruttare</span></b></div>
     <div id="sum">
       <span class="big" id="dist">0<small>km</small></span>
       <span class="big" id="time">0:00<small>h</small></span>
@@ -225,6 +237,14 @@ button{cursor:pointer}
   <p class="note">Lämna tomt för att använda ruttmotorns egen tid.</p>
   <div class="btns"><button class="btn pri" id="setOk" style="grid-column:1/-1">Klar</button></div>
   <p class="note">Kartdata © OpenStreetMap-bidragsgivare. Rutter: BRouter (brouter.de) eller Kurviger. Sök: Nominatim.</p>
+</div></div>
+
+<!-- about -->
+<div class="dlg" id="dAbout"><div class="card">
+  <div class="about"><img src="jesper.jpg" alt="Jesper"><div><h2 style="margin:0">Jespers MC-ruttare</h2><p class="note">Kurviga rutter, rakt in i Garmin.</p></div></div>
+  <p class="note">Tryck på kartan för start och mål, lägg till vägpunkter däremellan och exportera som GPX. Rutterna räknas fram med BRouter och en egen MC-profil som väljer småvägar.</p>
+  <p class="note">Kartdata © OpenStreetMap-bidragsgivare · Rutter: BRouter · Sök: Nominatim</p>
+  <div class="btns"><button class="btn pri" id="aOk" style="grid-column:1/-1">Kör!</button></div>
 </div></div>
 
 <div id="toast" role="status"></div>
@@ -746,7 +766,7 @@ function buildGpx(name, fmt){
   const n = pts.length, now = new Date().toISOString();
   const wName = (p,i) => p.name || (i===0 ? 'Start' : i===n-1 ? 'Mål' : 'Punkt '+i);
   const pt = (c, tag, inner='') => `<${tag} lat="${c[0].toFixed(6)}" lon="${c[1].toFixed(6)}">${c[2]!=null && !isNaN(c[2]) ? `<ele>${(+c[2]).toFixed(1)}</ele>` : ''}${inner}</${tag}>`;
-  let g = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Slingra" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">\n<metadata><name>${xesc(name)}</name><time>${now}</time></metadata>\n`;
+  let g = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Jespers MC-ruttare" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">\n<metadata><name>${xesc(name)}</name><time>${now}</time></metadata>\n`;
   if (fmt !== 'rte') pts.forEach((p,i) => { g += pt([p.lat,p.lng], 'wpt', `<name>${xesc(wName(p,i))}</name>`) + '\n'; });
   if (fmt !== 'trk'){
     // route: user's points as via points + shaping points every ~3 km, in order along the track
@@ -968,6 +988,11 @@ function endDrag(){
 }
 $('wl').addEventListener('pointerup', endDrag);
 $('wl').addEventListener('pointercancel', endDrag);
+
+// ---------- about / install ----------
+$('me2').onclick = () => openDlg('dAbout');
+$('aOk').onclick = () => closeDlg('dAbout');
+if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.serviceWorker.register('sw.js').catch(()=>{}); }
 
 // ---------- boot ----------
 renderMode(); renderMarkers(); renderList(); showSum();
