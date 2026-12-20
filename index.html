@@ -198,10 +198,10 @@ button{cursor:pointer}
   <p class="note">Spår följer exakt den linje du planerat. En rutt med formningspunkter (en punkt var ~3 km) låter Garmin räkna om men håller sig nära din linje. Välj "Båda" om du vill välja i enheten.</p>
   <div class="btns">
     <button class="btn" id="eCancel">Avbryt</button>
-    <button class="btn" id="eShare">Dela till app</button>
+    <button class="btn" id="eShare">Skicka till Garmin</button>
     <button class="btn pri" id="eDl" style="grid-column:1/-1">Ladda ner .gpx</button>
   </div>
-  <p class="note">"Dela till app" skickar filen direkt till t.ex. Garmin Drive, Garmin Explore, Kurviger eller mejl.</p>
+  <p class="note">"Skicka till Garmin" sparar filen och visar hur du öppnar den i Garmin-appen.</p>
 </div></div>
 
 <!-- waypoint list -->
@@ -210,6 +210,18 @@ button{cursor:pointer}
   <p class="note" style="margin:0 0 8px">Dra i ≡ för att byta ordning. Tryck på + för att lägga till en punkt på just det stället.</p>
   <ol id="wl"></ol>
   <div class="btns"><button class="btn" id="lRev">Vänd riktning</button><button class="btn pri" id="lDone">Klar</button></div>
+</div></div>
+
+<!-- send to garmin -->
+<div class="dlg" id="dSend"><div class="card">
+  <h2>Filen är sparad</h2>
+  <p class="note" id="sendFile" style="font-size:15px;color:var(--ink)"></p>
+  <ol class="help">
+    <li><b>1</b><span><strong>Öppna filen</strong>Tryck på nedladdningsnotisen högst upp, eller öppna appen Filer → Nedladdningar och tryck på filen.</span></li>
+    <li><b>2</b><span><strong>Välj Garmin-appen</strong>Välj Garmin Explore, Garmin Drive eller Garmin Connect i listan. Om Android frågar, välj "Alltid" så går det snabbare nästa gång.</span></li>
+    <li><b>3</b><span><strong>Alternativ</strong>I Filer kan du hålla fingret på filen och välja Dela → mejl, Drive eller den app du vill.</span></li>
+  </ol>
+  <div class="btns"><button class="btn pri" id="sendOk" style="grid-column:1/-1">OK</button></div>
 </div></div>
 
 <!-- saved routes -->
@@ -253,7 +265,7 @@ button{cursor:pointer}
     <li><b>2</b><span><strong>Välj hur kurvigt</strong>Snabbast, Kurvigt eller Extra kurvigt. Bocka i om du vill undvika motorväg och grus, eller köra en rundtur tillbaka till start.</span></li>
     <li><b>3</b><span><strong>Forma rutten</strong>Varje nytt tryck blir en vägpunkt där den passar bäst. Dra punkterna för att flytta dem, tryck på en punkt för att ta bort den.</span></li>
     <li><b>4</b><span><strong>Ordna i listan</strong>Listknappen ☰ till höger öppnar alla vägpunkter. Dra i ≡ för att byta ordning, tryck på + för att lägga till en punkt på exakt rätt ställe.</span></li>
-    <li><b>5</b><span><strong>Till Garmin</strong>Exportera GPX. "Spår + vägpunkter" följer din linje exakt. "Dela till app" skickar filen direkt till Garmin Drive eller Explore.</span></li>
+    <li><b>5</b><span><strong>Till Garmin</strong>Exportera GPX. "Spår + vägpunkter" följer din linje exakt. "Skicka till Garmin" sparar filen och visar hur du öppnar den i Garmin-appen.</span></li>
     <li><b>6</b><span><strong>Spara favoriter</strong>Spara rutt lägger den under Mina rutter på den här telefonen. Ångra-pilen tar tillbaka senaste ändringen.</span></li>
   </ol>
   <p class="note">Tips: lägg vägpunkter mitt på en väg, inte i korsningar – då blir både rutten och Garmin-navigeringen lugnare.</p>
@@ -817,20 +829,27 @@ let currentName = '';
 $('eCancel').onclick = () => closeDlg('dExp');
 $('eFmt').onchange = () => store.set('gpxFmt', $('eFmt').value);
 function gpxBlob(){ const nm = $('eName').value.trim() || defaultName(); return {nm, blob:new Blob([buildGpx(nm, $('eFmt').value)], {type:'application/gpx+xml'})}; }
-$('eDl').onclick = () => {
+function downloadGpx(){
   const {nm, blob} = gpxBlob();
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileName(nm);
+  const fn = fileName(nm);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fn;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
-  closeDlg('dExp'); toast('GPX nedladdad');
-};
+  return {nm, blob, fn};
+}
+$('eDl').onclick = () => { downloadGpx(); closeDlg('dExp'); toast('GPX nedladdad'); };
 $('eShare').onclick = async () => {
   const {nm, blob} = gpxBlob();
-  const file = new File([blob], fileName(nm), {type:'application/gpx+xml'});
+  const fn = fileName(nm);
+  // Chrome only shares some file types (not .gpx today); try, otherwise download + guide
   try{
-    if (navigator.canShare && navigator.canShare({files:[file]})) { await navigator.share({files:[file], title:nm}); closeDlg('dExp'); }
-    else toast('Delning stöds inte här – använd Ladda ner');
-  }catch(e){ if (e.name !== 'AbortError') toast('Delningen avbröts'); }
+    const file = new File([blob], fn, {type:'application/gpx+xml'});
+    if (navigator.canShare && navigator.canShare({files:[file]})) { await navigator.share({files:[file], title:nm}); closeDlg('dExp'); return; }
+  }catch(e){ if (e.name === 'AbortError') return; }
+  downloadGpx(); closeDlg('dExp');
+  $('sendFile').textContent = fn;
+  openDlg('dSend');
 };
+$('sendOk').onclick = () => closeDlg('dSend');
 
 // ---------- import GPX ----------
 $('bImp').onclick = () => $('fImp').click();
