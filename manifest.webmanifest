@@ -2,6 +2,7 @@
   "name": "Slingra – Jespers MC-ruttare",
   "short_name": "Slingra",
   "description": "Planera kurviga MC-rutter och exportera GPX till Garmin.",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

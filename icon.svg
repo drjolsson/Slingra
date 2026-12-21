@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a3138"/>
+      <stop offset="1" stop-color="#14181c"/>
+    </linearGradient>
+    <linearGradient id="road" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff8a3d"/>
+      <stop offset="1" stop-color="#f25a06"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- distant hills -->
+  <path d="M0 196 C70 150 120 170 170 140 C230 104 300 150 360 120 C420 92 470 120 512 104 L512 0 L0 0 Z" fill="#323a42" opacity=".55"/>
+  <g transform="translate(256 262) scale(.86) translate(-256 -256)">
+  <!-- the winding road: an S -->
+  <path id="s" d="M372 106 C250 84 150 128 168 204 C186 278 352 246 356 330 C360 410 238 428 136 404"
+        fill="none" stroke="#0c0e10" stroke-width="92" stroke-linecap="round" opacity=".45" transform="translate(6 10)"/>
+  <path d="M372 106 C250 84 150 128 168 204 C186 278 352 246 356 330 C360 410 238 428 136 404"
+        fill="none" stroke="url(#road)" stroke-width="84" stroke-linecap="round"/>
+  <path d="M372 106 C250 84 150 128 168 204 C186 278 352 246 356 330 C360 410 238 428 136 404"
+        fill="none" stroke="#1c2024" stroke-width="5" stroke-linecap="round" stroke-dasharray="22 20"/>
+  <!-- start and finish dots -->
+  <circle cx="372" cy="106" r="17" fill="#fff"/>
+  <circle cx="136" cy="404" r="17" fill="#fff"/>
+  <circle cx="136" cy="404" r="8" fill="#3fbf7f"/>
+  <circle cx="372" cy="106" r="8" fill="#ff6a13"/>
+  </g>
+</svg>
